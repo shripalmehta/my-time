@@ -63,6 +63,15 @@
   .pill.normal{background:#e2e8f0;color:#334155}
   .pill.avoid{background:#f1f5f9;color:#64748b;text-decoration:line-through}
   .empty{color:var(--dim);font-size:13px;padding:8px 0}
+  /* ---- parking lot (issue #8) ---- */
+  .parking-lot{margin-top:14px;border:1px dashed #cbd5e1;border-radius:10px;padding:10px 12px;background:#f8fafc}
+  .parking-lot h3{font-size:13px;margin:0 0 4px;color:var(--dim)}
+  .parking-lot .hint{margin-bottom:8px}
+  .parked-task{border:1px solid var(--border);border-left:5px solid #cbd5e1;border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#f1f5f9;opacity:.85}
+  .parked-task .t{font-weight:600;color:#475569}
+  .parked-task .m{font-size:12px;color:var(--dim)}
+  .parked-task .actions{margin-top:6px;display:flex;gap:6px}
+  .parked-task .actions button{padding:3px 8px;font-size:12px}
   /* ---- calendar ---- */
   .cal-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}
   .cal-head h2{font-size:16px;margin:0}
@@ -80,6 +89,39 @@
   .block .resize{position:absolute;left:0;right:0;bottom:0;height:8px;cursor:ns-resize}
   .block.dragging{opacity:.75;cursor:grabbing;z-index:5}
   .block.spill{border-style:dashed}
+  /* ---- issue #6: differentiate blocks by firmness / origin / overlap ---- */
+  /* Non-Negotiable: muted slate tone + subtle hatched overlay (via ::after,
+     so it sits over the inline category-colour background) + lock marker
+     (added in blockHtml). The !important background/border win over the
+     inline category colour, which is the point: non-negotiables must read
+     as slate, not pastel, at a glance. */
+  .block.non-negotiable{background:#e2e8f0 !important;border-color:#64748b !important;color:#334155}
+  .block.non-negotiable::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background:repeating-linear-gradient(45deg,rgba(100,116,139,.16) 0 6px,transparent 6px 12px)}
+  .block.non-negotiable .bt,.block.non-negotiable .bm{position:relative;z-index:1}
+  /* Aspirational: dashed border (keeps the pastel fill, so it still reads
+     as flexible, but visibly provisional). */
+  .block.aspirational{border-style:dashed !important;border-width:2px}
+  /* Committed Work / Project: a block linked to a task (taskId set) gets a
+     solid high-contrast 2px border, darker/thicker than the default 1px. */
+  .block.task-block{border-width:2px !important;border-style:solid !important}
+  /* Parallel: two blocks overlapping in time on the same day (see
+     parallelIdsForDay). A left-side double border plus the "∥ parallel"
+     tag added to the subtitle in blockHtml — no multi-lane layout. */
+  .block.parallel{border-left-width:5px !important;border-left-style:double !important}
+  /* ---- issue #6: current-time line + dim past hours ---- */
+  .timeline-scroll{position:relative}
+  .now-line{position:absolute;left:0;right:0;border-top:2px solid #dc2626;z-index:4;pointer-events:none}
+  .now-line .now-label{position:absolute;right:6px;top:-9px;background:#dc2626;color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;white-space:nowrap}
+  .timeline.dim-past .hour.past,.timeline.dim-past .block.past{opacity:.45}
+  .dim-toggle{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--ink);margin:0;cursor:pointer;white-space:nowrap}
+  .dim-toggle input{width:auto;margin:0;accent-color:var(--accent)}
+  .legend{font-size:12px;color:var(--dim);margin-bottom:8px;display:flex;flex-wrap:wrap;gap:4px 14px}
+  .legend .sw{display:inline-block;width:14px;height:10px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+  .legend .sw.nn{background:#e2e8f0;border:1px solid #64748b;background-image:repeating-linear-gradient(45deg,rgba(100,116,139,.35) 0 3px,transparent 3px 6px)}
+  .legend .sw.task{background:#e0f2fe;border:2px solid #0369a1}
+  .legend .sw.asp{background:#fef3c7;border:2px dashed #b45309}
+  .legend .sw.par{background:#fff;border-left:5px double #334155}
   .week-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
   .week-col{border:1px solid var(--border);border-radius:10px;background:#fff;overflow:hidden}
   .week-col h3{font-size:12px;margin:0;padding:8px;border-bottom:1px solid var(--border);background:#f8fafc;text-align:center}
@@ -116,6 +158,18 @@
   .cat-row span{flex:1}
   footer{color:var(--dim);font-size:12px;margin-top:20px}
   .kbd-hint{font-size:12px;color:var(--dim)}
+  /* ---- Evaluate Commitment (#2) ---- */
+  .eval-box{border:1px solid var(--border);border-radius:10px;background:#f8fafc;padding:12px;margin-top:14px}
+  .eval-box h3{margin:0 0 2px;font-size:14px}
+  .eval-box .hint{margin:0 0 8px}
+  .eval-result{margin-top:10px;border-radius:8px;padding:10px 12px;font-size:13px}
+  .eval-result.ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#14532d}
+  .eval-result.tight{background:var(--amber-soft);border:1px solid #fde68a;color:#78350f}
+  .eval-result.over{background:var(--red-soft);border:1px solid #fca5a5;color:#991b1b}
+  .eval-result b{font-variant-numeric:tabular-nums}
+  .eval-result ul{margin:6px 0 0;padding-left:18px}
+  .eval-confirm{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:13px;font-weight:600;color:#991b1b}
+  .eval-confirm input{margin-top:2px}
 </style>
 </head>
 <body>
@@ -142,6 +196,7 @@
     <button type="button" data-view="day" class="view-btn active">Day</button>
     <button type="button" data-view="week" class="view-btn">Week</button>
     <button type="button" data-view="month" class="view-btn">Month</button>
+    <label class="dim-toggle" title="Dim hours and blocks that have already passed today"><input type="checkbox" id="dimPastToggle"> Dim past hours</label>
     <button type="button" id="newTaskBtn" class="primary">+ New task</button>
     <button type="button" id="templateBtn">Routine template</button>
     <button type="button" id="catsBtn">Categories</button>
@@ -150,8 +205,10 @@
   <div class="layout">
     <aside class="panel" aria-label="Unscheduled tasks board">
       <h2>📌 Board — unscheduled tasks</h2>
-      <p class="hint">Drag a task onto the calendar, or click a task to select it and then click a time slot to place it (tap-to-place). A task leaves the board once it has at least one block; deleting all its blocks returns it here.</p>
+      <p class="hint">Drag a task onto the calendar, or click a task to select it and then click a time slot to place it (tap-to-place). A task stays on the board until its scheduled time reaches its estimated total (adjusted by its quality multiplier); deleting all its blocks returns it here.</p>
+      <div style="margin-bottom:10px"><button type="button" id="reviewBtn">🗓️ Weekly review</button></div>
       <div id="board"></div>
+      <div class="parking-lot" id="parkingLot" aria-label="Parking lot — not now"></div>
       <hr style="border:0;border-top:1px solid var(--border);margin:14px 0">
       <h2 style="font-size:13px">Data</h2>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -165,6 +222,7 @@
 
     <section class="panel" aria-label="Calendar">
       <div class="cal-head"><h2 id="calTitle"></h2><span class="sub" id="calSub"></span></div>
+      <div class="legend" id="blockLegend"></div>
       <div id="overBanner"></div>
       <div id="calendar"></div>
     </section>
@@ -175,7 +233,9 @@
     “assigned” is the raw sum of block minutes, so assigned − clock used = parallel time. A day is overcommitted when assigned &gt; 24h.
     Overnight blocks are split at midnight for day counts (e.g. sleep 23:00–07:00 counts 1h on the first day and 7h on the next).
     Discretionary (usable) free time — the big number on the Free cards — is raw free time minus night hours (23:00–07:00), minus free gaps under 30 minutes, minus protected buffers (none yet — issue #4).
+    Net after backlog (issue #3) = discretionary free time minus all unscheduled backlog time; the same backlog total is subtracted from the Today, This Week and This Month cards. A Free card turns amber when the backlog exceeds its discretionary free time by up to 1 hour, and red when it exceeds it by more than 1 hour (a negative net).
     The month card covers only the days of that month (for December: 1–31 Dec).
+    “Evaluate Commitment” (in New task) previews a new commitment against discretionary free time from today to its deadline: remaining discretionary, tight days (under 60 min discretionary left after spreading the work evenly), overcommitted days (assigned + the even share over 24h), and backlog tasks crowded out. Estimated hours are used as given — no quality multiplier is applied yet (issue #5).
   </footer>
 </div>
 
@@ -227,6 +287,46 @@ function fmtMonthTitle(key){ return parseKey(key).toLocaleDateString(undefined, 
 function snap5(min){ return Math.max(0, Math.round(min/5)*5); }
 const PRIORITY_LABELS = {urgent:"Urgent", important:"Important", normal:"Normal", avoid:"Avoid"};
 const RECURRENCE_LABELS = {once:"One-off", hourly:"Hourly", daily:"Daily", weekly:"Weekly", fortnightly:"Fortnightly", monthly:"Monthly"};
+/* Issue #5 — multi-session projects + quality multiplier.
+   Each task carries `estimatedTotalMinutes` (total effort for the whole
+   project, default = durationMinutes, i.e. one session) and
+   `qualityMultiplier` (1.0 Quick | 1.5 Thorough | 2.0 Deep/Right Way,
+   default 1.0). Adjusted estimate = estimatedTotalMinutes * multiplier.
+   Scheduled = sum of durationMinutes of ALL blocks for that task (the
+   blocks' actual durations, e.g. after a resize — not the task duration).
+   A task stays on the board until Scheduled >= adjusted estimate.
+   The simulator (#2, built in parallel) does not know about the
+   multiplier yet. */
+const QUALITY_MULTIPLIERS = {1:"Quick", 1.5:"Thorough", 2:"Deep/Right Way"};
+const QUALITY_MULTIPLIER_VALUES = [1, 1.5, 2];
+function normalizeQualityMultiplier(v){
+  const n = parseFloat(v);
+  return QUALITY_MULTIPLIER_VALUES.includes(n) ? n : 1;
+}
+function normalizeEstimatedTotalMinutes(v, fallback){
+  const n = parseInt(v, 10);
+  if (Number.isFinite(n) && n > 0) return n;
+  const f = parseInt(fallback, 10);
+  return Number.isFinite(f) && f > 0 ? f : 60;
+}
+function qualityMultiplierLabel(m){
+  m = normalizeQualityMultiplier(m);
+  return m.toFixed(1) + "x " + QUALITY_MULTIPLIERS[m];
+}
+function qualityMultiplierOptions(selected){
+  const sel = normalizeQualityMultiplier(selected);
+  return QUALITY_MULTIPLIER_VALUES.map(v => '<option value="' + v + '"' + (v === sel ? " selected" : "") + '>' + v.toFixed(1) + 'x ' + QUALITY_MULTIPLIERS[v] + '</option>').join("");
+}
+function adjustedEstimateMinutes(task){
+  if (!task) return 0;
+  return normalizeEstimatedTotalMinutes(task.estimatedTotalMinutes, task.durationMinutes) * normalizeQualityMultiplier(task.qualityMultiplier);
+}
+function scheduledMinutes(taskId){
+  return state.blocks.filter(b => b.taskId === taskId).reduce((sum, b) => sum + (parseInt(b.durationMinutes, 10) || 0), 0);
+}
+function remainingMinutes(task){
+  return Math.max(0, adjustedEstimateMinutes(task) - scheduledMinutes(task.id));
+}
 const FIRMNESS_VALUES = ["non-negotiable", "flexible", "aspirational"];
 const FIRMNESS_LABELS = {"non-negotiable":"Non-Negotiable", flexible:"Flexible", aspirational:"Aspirational"};
 /* Issue #4 — firmness. Every category, task, block and template item carries
@@ -236,6 +336,12 @@ const FIRMNESS_LABELS = {"non-negotiable":"Non-Negotiable", flexible:"Flexible",
    Issue #6 will use firmness for block colours/styling; this issue only
    stores it, shows it in forms/tooltips, and counts it (below). */
 function normalizeFirmness(v){ return FIRMNESS_VALUES.includes(v) ? v : "flexible"; }
+/* Issue #8 — parking lot. A task carries `status`: "active" (on the board,
+   counts in the backlog) or "parked" (in the Parking Lot, does not count in
+   the backlog and cannot be placed until promoted). Saved data written
+   before #8 has no status field and must default to "active" — see
+   migrateState() below. */
+function normalizeStatus(v){ return v === "parked" ? "parked" : "active"; }
 function isNonNegotiable(item){ return !!item && normalizeFirmness(item.firmness) === "non-negotiable"; }
 /* Buffers (issue #4) are stored on a task/block/template item as
    `bufferBeforeMinutes` / `bufferAfterMinutes` (numbers, 0 by default).
@@ -420,6 +526,73 @@ function discretionaryForRange(blocks, from, to){
   }
   return total;
 }
+/* ---------- Evaluate Commitment — issue #2 ---------- */
+/* Pure preview logic (no DOM), so it can be tested outside the browser.
+   Window: from `from` to `to` inclusive (the caller passes the anchor
+   date as `from`). `estimatedMinutes` is used exactly as given — there is
+   no quality multiplier yet (that is issue #5).
+   Rules (also stated in the UI and in SUMMARY.md):
+   - Remaining discretionary = discretionaryForRange(blocks, from, to).minutes
+     minus estimatedMinutes.
+   - The work is spread evenly for the day counts: share = estimated / days.
+     A day is TIGHT when discretionaryForDay(day) - share < 60 minutes,
+     i.e. adding the work would leave under an hour of usable free time.
+   - A day is OVERCOMMITTED (by this commitment) when its assigned raw
+     minutes + share > 1440. Days already overcommitted (assigned > 1440)
+     are included in that count. The window-level check
+     total assigned + estimated > days*1440 is also reported.
+   - CROWDED OUT: unscheduled backlog tasks whose priority is "important"
+     or whose firmness is "flexible" (the tasks that can bend — a
+     non-negotiable backlog task is never listed as crowded out), ordered
+     important-first then longest first. They are fitted greedily into the
+     remaining discretionary after this commitment; the ones that do not
+     fit are crowded out (up to 5 listed). When remaining is below zero,
+     nothing fits, so the first 5 candidates are crowded out.
+   - sessions = ceil(estimated / blockSizeMinutes): how many blocks of the
+     preferred size the commitment needs. */
+function evaluateCommitment(blocks, estimatedMinutes, from, to, backlogTasks, blockSizeMinutes){
+  const est = Math.max(0, Math.round(estimatedMinutes || 0));
+  const toClamped = to < from ? from : (to > HORIZON_END ? HORIZON_END : to);
+  const fromClamped = from < HORIZON_START ? HORIZON_START : from;
+  const disc = discretionaryForRange(blocks, fromClamped, toClamped);
+  const days = Math.max(1, disc.days);
+  const share = est / days;
+  const remainingMinutes = disc.minutes - est;
+  const blockSize = Math.max(5, Math.round(blockSizeMinutes || 60));
+  let tightDays = 0, tightDates = [], overDays = 0, overDates = [], totalAssigned = 0;
+  for (let d = fromClamped; d <= toClamped; d = addDays(d, 1)){
+    const discDay = discretionaryForDay(blocks, d);
+    const dayStats = statsForDay(blocks, d);
+    totalAssigned += dayStats.assigned;
+    if (discDay.minutes - share < 60){ tightDays++; tightDates.push(d); }
+    if (dayStats.assigned + share > DAY_MINUTES){ overDays++; overDates.push(d); }
+  }
+  const windowOvercommitted = (totalAssigned + est) > days * DAY_MINUTES;
+  // Crowded out: important-first, then longest first; greedy fit.
+  const candidates = (backlogTasks || []).filter(t =>
+    t && (t.priority === "important" || normalizeFirmness(t.firmness) === "flexible"));
+  candidates.sort((a, b) => {
+    const rank = t => (t.priority === "important" ? 0 : 1);
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
+    return (b.durationMinutes || 0) - (a.durationMinutes || 0);
+  });
+  let fitBudget = Math.max(0, remainingMinutes);
+  const crowdedOut = [];
+  for (const t of candidates){
+    const dur = t.durationMinutes || 0;
+    if (dur <= fitBudget) fitBudget -= dur;
+    else crowdedOut.push({id:t.id, title:t.title, durationMinutes:dur, priority:t.priority, firmness:normalizeFirmness(t.firmness)});
+  }
+  return {
+    from: fromClamped, to: toClamped, days, estimatedMinutes: est,
+    discretionaryMinutes: disc.minutes, remainingMinutes,
+    sessions: est === 0 ? 0 : Math.ceil(est / blockSize), blockSizeMinutes: blockSize,
+    tightDays, tightDates, overDays, overDates, windowOvercommitted,
+    totalAssignedMinutes: totalAssigned,
+    crowdedOut: crowdedOut.slice(0, 5), crowdedOutCount: crowdedOut.length,
+    belowZero: remainingMinutes < 0
+  };
+}
 function occurrenceDates(anchor, recurrence){
   const out = [];
   if (recurrence === "once") return [anchor];
@@ -473,10 +646,10 @@ function seedState(){
     {id:"t-dinner",  title:"Dinner",         startMinutes:19*60+30,  durationMinutes:45,   categoryId:cat("Meals"),         priority:"normal", notes:"", firmness:"non-negotiable", bufferBeforeMinutes:0, bufferAfterMinutes:0},
   ];
   const tasks = [
-    {id:"task-gym",    title:"Gym",              durationMinutes:45, categoryId:cat("Exercise"), priority:"normal",    notes:"Weekly session.", recurrence:"weekly", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0},
-    {id:"task-dublin", title:"Plan Dublin trip", durationMinutes:60, categoryId:cat("Personal"), priority:"important", notes:"22–31 Dec 2026, two people. Flights + packing list.", recurrence:"once", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0},
-    {id:"task-review", title:"Weekly review",    durationMinutes:30, categoryId:cat("Work"),     priority:"normal",    notes:"Look at next week's blocks and free time.", recurrence:"once", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0},
-    {id:"task-read",   title:"Read a book",      durationMinutes:30, categoryId:cat("Personal"), priority:"normal",    notes:"", recurrence:"once", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0},
+    {id:"task-gym",    title:"Gym",              durationMinutes:45, estimatedTotalMinutes:45, qualityMultiplier:1, categoryId:cat("Exercise"), priority:"normal",    notes:"Weekly session.", recurrence:"weekly", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0, status:"active"},
+    {id:"task-dublin", title:"Plan Dublin trip", durationMinutes:60, estimatedTotalMinutes:60, qualityMultiplier:1, categoryId:cat("Personal"), priority:"important", notes:"22–31 Dec 2026, two people. Flights + packing list.", recurrence:"once", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0, status:"active"},
+    {id:"task-review", title:"Weekly review",    durationMinutes:30, estimatedTotalMinutes:30, qualityMultiplier:1, categoryId:cat("Work"),     priority:"normal",    notes:"Look at next week's blocks and free time.", recurrence:"once", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0, status:"active"},
+    {id:"task-read",   title:"Read a book",      durationMinutes:30, estimatedTotalMinutes:30, qualityMultiplier:1, categoryId:cat("Personal"), priority:"normal",    notes:"", recurrence:"once", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0, status:"active"},
   ];
   const blocks = [];
   // Routine template applied 10–16 Dec 2026 (starter range from v1).
@@ -512,6 +685,17 @@ function migrateState(s){
   };
   (s.categories || []).forEach(fix);
   (s.tasks || []).forEach(fix);
+  (s.tasks || []).forEach(t => { if (t && typeof t === "object") t.status = normalizeStatus(t.status); });
+  /* Issue #5 migration: data saved before #5 has no estimatedTotalMinutes
+     or qualityMultiplier. Default estimated total to the task's own
+     duration (one session) and the multiplier to 1.0, and normalise any
+     invalid stored values, so old localStorage / imported JSON keeps
+     working unchanged. */
+  (s.tasks || []).forEach(t => {
+    if (!t || typeof t !== "object") return;
+    t.estimatedTotalMinutes = normalizeEstimatedTotalMinutes(t.estimatedTotalMinutes, t.durationMinutes);
+    t.qualityMultiplier = normalizeQualityMultiplier(t.qualityMultiplier);
+  });
   (s.blocks || []).forEach(fix);
   (s.template || []).forEach(fix);
   return s;
@@ -548,7 +732,17 @@ function firmnessForTask(task){
 function buffersForTask(task){
   return [normalizeBufferMinutes(task && task.bufferBeforeMinutes), normalizeBufferMinutes(task && task.bufferAfterMinutes)];
 }
-function unscheduledTasks(){ return state.tasks.filter(t => taskBlockCount(t.id) === 0); }
+/* Issue #5: a task stays on the board until its scheduled minutes reach
+   its quality-adjusted estimate — a task with some blocks but
+   Scheduled < Adjusted estimate is still shown, with its
+   Scheduled / Estimated label. Deleting all its blocks returns it here
+   (scheduled 0 < adjusted, unless the estimate itself were 0). */
+/* Issue #8: the backlog is ACTIVE unscheduled tasks only — parked tasks
+   do not count in backlog time / backlog task count (see renderMetrics,
+   which reads unscheduledTasks()). Combined with issue #5: a task stays
+   on the board until its scheduled minutes reach its adjusted estimate. */
+function unscheduledTasks(){ return state.tasks.filter(t => normalizeStatus(t.status) === "active" && scheduledMinutes(t.id) < adjustedEstimateMinutes(t)); }
+function parkedTasks(){ return state.tasks.filter(t => normalizeStatus(t.status) === "parked"); }
 function blocksForDay(date){ return state.blocks.filter(b => b.date === date); }
 function fmtTimeRange(b){
   const end = b.startMinutes + b.durationMinutes;
@@ -573,6 +767,40 @@ function metricCard(label, big, rows, tone, fillPct){
    minus protected buffers (0 until issue #4). Raw clock free time stays
    visible as a secondary row, and the card fill % is discretionary /
    total, so the fill gauge matches the big number (pre-task behaviour). */
+/* ---------- net capacity after backlog — issue #3 ---------- */
+/* Net Capacity After Backlog = Discretionary Free Time − Unscheduled
+   Backlog Time, per horizon (today / this week / this month). The same
+   backlog total — the sum of durationMinutes of every unscheduled (board)
+   task — is subtracted from all three horizons, per the issue text: the
+   backlog has no horizon of its own yet, so the whole debt is shown
+   against each horizon. Backlog time is the remaining adjusted estimate
+   per task (issue #5: estimated total x quality multiplier, minus what
+   is already scheduled).
+   Tone rule (stated on the cards' footer, see below): net >= 0 → no tone;
+   backlog exceeds discretionary by up to 1h (net >= -60m) → "warn" (amber);
+   backlog exceeds discretionary by more than 1h (net < -60m) → "bad" (red).
+   The big number and the card fill are NOT changed by this issue — they
+   stay discretionary, per #1; only the tone can change, via worstTone(). */
+function unscheduledBacklogMinutes(tasks){
+  /* Issue #5: backlog time is the REMAINING adjusted estimate for board
+     tasks (adjusted estimate minus scheduled), not the raw session
+     duration. For a default 1.0x task with nothing scheduled this is
+     identical to the old sum of durationMinutes. */
+  return tasks.reduce((sum, t) => sum + remainingMinutes(t), 0);
+}
+function netCapacityAfterBacklog(discretionaryMinutes, backlogMinutes){
+  return discretionaryMinutes - backlogMinutes;
+}
+function netCapacityTone(netMinutes){
+  if (netMinutes >= 0) return "";
+  return netMinutes >= -60 ? "warn" : "bad";
+}
+/* The worse of two card tones: "bad" beats "warn" beats "" (no tone). */
+function worstTone(a, b){
+  if (a === "bad" || b === "bad") return "bad";
+  if (a === "warn" || b === "warn") return "warn";
+  return "";
+}
 function renderMetrics(){
   const day = statsForDay(state.blocks, anchor);
   const discDay = discretionaryForDay(state.blocks, anchor);
@@ -583,28 +811,32 @@ function renderMetrics(){
   const month = statsForRange(state.blocks, ms, me);
   const discMonth = discretionaryForRange(state.blocks, ms, me);
   const backlog = unscheduledTasks();
-  const backlogMin = backlog.reduce((s,t) => s + t.durationMinutes, 0);
+  const backlogMin = unscheduledBacklogMinutes(backlog);
+  /* Issue #3 — same backlog total subtracted from every horizon. */
+  const netDay = netCapacityAfterBacklog(discDay.minutes, backlogMin);
+  const netWeek = netCapacityAfterBacklog(discWeek.minutes, backlogMin);
+  const netMonth = netCapacityAfterBacklog(discMonth.minutes, backlogMin);
   const monthLabel = "Free this month · " + fmtMonthTitle(anchor) + " (" + ms.slice(8) + "–" + me.slice(8) + " " + parseKey(ms).toLocaleDateString(undefined,{month:"short"}) + " only)";
   $("#metrics").innerHTML =
     metricCard("Free today · " + fmtDayShort(anchor), fmtDuration(discDay.minutes) + (day.overcommitted ? '<span class="flag">OVERCOMMITTED</span>' : ''),
-      [["Raw free", fmtDuration(discDay.rawFree)], ["Clock time used", fmtDuration(day.clockUsed) + " of 24h"], ["Assigned (raw sum)", fmtDuration(day.assigned)],
+      [["Net after backlog (all unscheduled)", fmtDuration(netDay)], ["Raw free", fmtDuration(discDay.rawFree)], ["Clock time used", fmtDuration(day.clockUsed) + " of 24h"], ["Assigned (raw sum)", fmtDuration(day.assigned)],
        ["Parallel time", fmtDuration(day.parallel)], ["Blocks", String(day.blockCount)]],
-      day.overcommitted ? "bad" : discDay.minutes < 60 ? "warn" : "", discDay.minutes / DAY_MINUTES * 100) +
+      worstTone(day.overcommitted ? "bad" : discDay.minutes < 60 ? "warn" : "", netCapacityTone(netDay)), discDay.minutes / DAY_MINUTES * 100) +
     metricCard("Free this week · " + fmtDayShort(ws) + " – " + fmtDayShort(we), fmtDuration(discWeek.minutes),
-      [["Raw free", fmtDuration(discWeek.rawFree)],
+      [["Net after backlog (all unscheduled)", fmtDuration(netWeek)], ["Raw free", fmtDuration(discWeek.rawFree)],
        ["Clock time used", fmtDuration(week.clockUsed) + " of " + fmtDuration(week.days*DAY_MINUTES)],
        ["Assigned (raw sum)", fmtDuration(week.assigned)], ["Parallel time", fmtDuration(week.parallel)],
        ["Blocks", String(week.blockCount)], ["Overcommitted days", String(week.overDays) + (week.overDays ? " ⚠️" : "")]],
-      week.overDays ? "bad" : "", discWeek.minutes / (week.days * DAY_MINUTES) * 100) +
+      worstTone(week.overDays ? "bad" : "", netCapacityTone(netWeek)), discWeek.minutes / (week.days * DAY_MINUTES) * 100) +
     metricCard(monthLabel, fmtDuration(discMonth.minutes),
-      [["Raw free", fmtDuration(discMonth.rawFree)],
+      [["Net after backlog (all unscheduled)", fmtDuration(netMonth)], ["Raw free", fmtDuration(discMonth.rawFree)],
        ["Clock time used", fmtDuration(month.clockUsed) + " of " + fmtDuration(month.days*DAY_MINUTES)],
        ["Assigned (raw sum)", fmtDuration(month.assigned)], ["Parallel time", fmtDuration(month.parallel)],
        ["Blocks", String(month.blockCount)], ["Overcommitted days", String(month.overDays) + (month.overDays ? " ⚠️" : "")],
        ["Days covered", month.days + " (" + ms + " to " + me + ")"]],
-      month.overDays ? "bad" : "", discMonth.minutes / (month.days * DAY_MINUTES) * 100) +
+      worstTone(month.overDays ? "bad" : "", netCapacityTone(netMonth)), discMonth.minutes / (month.days * DAY_MINUTES) * 100) +
     metricCard("Unscheduled backlog", String(backlog.length) + (backlog.length === 1 ? " task" : " tasks"),
-      [["Backlog time", fmtDuration(backlogMin)], ["Urgent on board", String(backlog.filter(t => t.priority === "urgent").length)],
+      [["Backlog time", fmtDuration(backlogMin)], ["vs discretionary free this week", fmtDuration(netWeek)], ["Urgent on board", String(backlog.filter(t => t.priority === "urgent").length)],
        ["Important on board", String(backlog.filter(t => t.priority === "important").length)],
        ["Avoid on board", String(backlog.filter(t => t.priority === "avoid").length)]],
       "", backlogMin === 0 ? 0 : backlogMin / (backlogMin + week.free) * 100);
@@ -615,6 +847,7 @@ function renderBoard(){
   const list = unscheduledTasks();
   if (!list.length){
     $("#board").innerHTML = '<p class="empty">Board is clear — every task is scheduled. Add a task to plan something new.</p>';
+    renderParkingLot();
     return;
   }
   $("#board").innerHTML = list.map(t => {
@@ -622,14 +855,17 @@ function renderBoard(){
     const color = c ? c.color : "#94a3b8";
     return '<div class="board-task' + (selectedTaskId === t.id ? " selected" : "") + '" draggable="true" data-task-id="' + t.id + '" style="border-left-color:' + color + '">' +
       '<div class="t">' + esc(t.title) + '<span class="pill ' + t.priority + '">' + PRIORITY_LABELS[t.priority] + '</span></div>' +
-      '<div class="m">' + fmtDuration(t.durationMinutes) + ' · ' + esc(c ? c.name : "No category") + ' · ' + RECURRENCE_LABELS[t.recurrence] +
+      '<div class="m">Scheduled ' + fmtDuration(scheduledMinutes(t.id)) + ' / Estimated ' + fmtDuration(adjustedEstimateMinutes(t)) + ' · ' + fmtDuration(t.durationMinutes) + ' per session · ' + esc(c ? c.name : "No category") + ' · ' + RECURRENCE_LABELS[t.recurrence] +
+      (normalizeQualityMultiplier(t.qualityMultiplier) !== 1 ? ' · ' + qualityMultiplierLabel(t.qualityMultiplier) : '') +
       (normalizeFirmness(t.firmness) !== "flexible" ? ' · ' + FIRMNESS_LABELS[normalizeFirmness(t.firmness)] : '') +
       (bufferLabel(t) ? ' · ' + esc(bufferLabel(t)) : '') + '</div>' +
       (t.notes ? '<div class="m">' + esc(t.notes) + '</div>' : "") +
       '<div class="actions"><button type="button" data-act="place" data-task-id="' + t.id + '">' + (selectedTaskId === t.id ? "✓ Selected — click a time slot" : "Tap to place") + '</button>' +
+      '<button type="button" data-act="park" data-task-id="' + t.id + '">Park</button>' +
       '<button type="button" data-act="edit" data-task-id="' + t.id + '">Edit</button>' +
       '<button type="button" data-act="del" data-task-id="' + t.id + '">Delete</button></div></div>';
   }).join("");
+  renderParkingLot();
   $$("#board .board-task").forEach(el => {
     el.addEventListener("dragstart", ev => {
       ev.dataTransfer.setData("text/plain", JSON.stringify({kind:"task", taskId: el.dataset.taskId}));
@@ -640,6 +876,7 @@ function renderBoard(){
       if (btn){
         const id = btn.dataset.taskId;
         if (btn.dataset.act === "place"){ selectedTaskId = selectedTaskId === id ? null : id; renderBoard(); }
+        else if (btn.dataset.act === "park") parkTask(id);
         else if (btn.dataset.act === "edit") openTaskModal(taskById(id));
         else if (btn.dataset.act === "del") deleteTask(id);
         return;
@@ -650,7 +887,168 @@ function renderBoard(){
   });
 }
 
+/* ---------- parking lot (issue #8) ---------- */
+/* Park: an active board task moves to the Parking Lot. It leaves the active
+   board and the backlog metrics, and cannot be placed (drag/tap-to-place)
+   until it is promoted back. */
+function parkTask(id){
+  const t = taskById(id); if (!t) return;
+  t.status = "parked";
+  if (selectedTaskId === id) selectedTaskId = null;
+  saveState(); renderAll();
+}
+function promoteTask(id){
+  const t = taskById(id); if (!t) return;
+  t.status = "active";
+  saveState(); renderAll();
+}
+/* Parked tasks are shown muted in their own section below the board, with
+   duration / category / recurrence. They have no drag handle and no
+   tap-to-place button, so they cannot be scheduled from here — only
+   Promote (back to the active board) or Drop (delete, existing confirm
+   flow). Edit/Delete keep working for parked tasks too. */
+function renderParkingLot(){
+  const el = $("#parkingLot"); if (!el) return;
+  const parked = parkedTasks();
+  let html = '<h3>🅿️ Parking Lot — Not Now' + (parked.length ? ' (' + parked.length + ')' : '') + '</h3>' +
+    '<p class="hint">Ideas captured safely, not competing for this week’s slots. Parked tasks don’t count in the backlog and can’t be placed until promoted.</p>';
+  if (!parked.length){
+    html += '<p class="empty">Nothing parked. Park a board task with its “Park” button when it’s a “not now”.</p>';
+  } else {
+    html += parked.map(t => {
+      const c = catById(t.categoryId);
+      return '<div class="parked-task" data-task-id="' + t.id + '">' +
+        '<div class="t">' + esc(t.title) + '<span class="pill ' + t.priority + '">' + PRIORITY_LABELS[t.priority] + '</span></div>' +
+        '<div class="m">' + fmtDuration(t.durationMinutes) + ' · ' + esc(c ? c.name : "No category") + ' · ' + RECURRENCE_LABELS[t.recurrence] +
+        (normalizeFirmness(t.firmness) !== "flexible" ? ' · ' + FIRMNESS_LABELS[normalizeFirmness(t.firmness)] : '') +
+        (bufferLabel(t) ? ' · ' + esc(bufferLabel(t)) : '') + '</div>' +
+        (t.notes ? '<div class="m">' + esc(t.notes) + '</div>' : "") +
+        '<div class="actions"><button type="button" data-act="promote" data-task-id="' + t.id + '">Promote</button>' +
+        '<button type="button" data-act="edit" data-task-id="' + t.id + '">Edit</button>' +
+        '<button type="button" data-act="drop" data-task-id="' + t.id + '">Drop</button></div></div>';
+    }).join("");
+  }
+  el.innerHTML = html;
+  $$(".parked-task .actions button", el).forEach(btn => btn.addEventListener("click", () => {
+    const id = btn.dataset.taskId;
+    if (btn.dataset.act === "promote") promoteTask(id);
+    else if (btn.dataset.act === "edit") openTaskModal(taskById(id));
+    else if (btn.dataset.act === "drop") deleteTask(id);
+  }));
+}
+/* Weekly review: a conscious pass over the Parking Lot. The modal lists
+   every parked task with Promote / Drop, and a short prompt to decide on
+   each one — the rest stays parked. No auto-prompting on a schedule in
+   this issue; the review only opens from the board's "Weekly review"
+   button. */
+function openReviewModal(){
+  const parked = parkedTasks();
+  openModal('<h2>🗓️ Weekly review — Parking Lot</h2>' +
+    '<p class="hint">Promote anything you want this week, drop anything you no longer want — the rest stays parked.</p>' +
+    (parked.length ? parked.map(t => {
+      const c = catById(t.categoryId);
+      return '<div class="tpl-item" data-id="' + t.id + '"><b>' + esc(t.title) + '</b><span class="t">' + fmtDuration(t.durationMinutes) + ' · ' + esc(c ? c.name : "No category") + ' · ' + RECURRENCE_LABELS[t.recurrence] + '</span>' +
+        '<button type="button" data-review-promote="' + t.id + '">Promote</button>' +
+        '<button type="button" data-review-drop="' + t.id + '">Drop</button></div>';
+    }).join("") : '<p class="empty">Nothing parked — the Parking Lot is empty.</p>') +
+    '<div class="foot"><button type="button" id="cancelBtn">Done</button></div>');
+  $(".modal", $("#modalRoot")).classList.add("wide");
+  $("#cancelBtn").onclick = closeModal;
+  $$("[data-review-promote]").forEach(btn => btn.onclick = () => { promoteTask(btn.dataset.reviewPromote); openReviewModal(); });
+  $$("[data-review-drop]").forEach(btn => btn.onclick = () => {
+    const id = btn.dataset.reviewDrop;
+    deleteTask(id);
+    if (!taskById(id)) openReviewModal(); // refresh the list after a confirmed drop
+  });
+}
+
 /* ---------- calendar rendering ---------- */
+/* ---------- issue #6: block styling, parallel detection, now-line ---------- */
+/* OVERLAP RULE (parallel blocks): two blocks on the same day are parallel
+   iff their clock intervals overlap — i.e. a.start < b.end AND b.start <
+   a.end, using minutes from midnight, with each interval clipped to the
+   day [0, 1440). An overnight block's spill portion counts as the interval
+   [0, spillEnd) on the next day, so a block starting at 00:30 is parallel
+   with a sleep spill ending at 07:00. Touching blocks (one ends exactly
+   when the other starts) do NOT overlap. parallelIdsForDay returns the Set
+   of block ids (day blocks and spill blocks alike) that overlap at least
+   one other block that day; blockHtml/spillHtml only add the visual
+   indicator — there is no multi-lane layout, blocks still stack in DOM
+   order at the same left offset. */
+function intervalsOverlap(s1, e1, s2, e2){ return s1 < e2 && s2 < e1; }
+function parallelIdsForDay(date){
+  const intervals = [];
+  for (const b of blocksForDay(date)){
+    intervals.push({id:b.id, s:Math.max(0, b.startMinutes), e:Math.min(DAY_MINUTES, b.startMinutes + b.durationMinutes)});
+  }
+  const prev = addDays(date, -1);
+  for (const b of state.blocks){
+    if (b.date !== prev) continue;
+    const spill = b.startMinutes + b.durationMinutes - DAY_MINUTES;
+    if (spill > 0) intervals.push({id:b.id, s:0, e:Math.min(DAY_MINUTES, spill)});
+  }
+  const ids = new Set();
+  for (let i = 0; i < intervals.length; i++){
+    for (let j = i + 1; j < intervals.length; j++){
+      if (intervals[i].e > intervals[i].s && intervals[j].e > intervals[j].s &&
+          intervalsOverlap(intervals[i].s, intervals[i].e, intervals[j].s, intervals[j].e)){
+        ids.add(intervals[i].id); ids.add(intervals[j].id);
+      }
+    }
+  }
+  return ids;
+}
+/* Current-time helpers. nowMinutes() is the local clock in minutes from
+   midnight; nowLineTop(minutes) is the timeline Y for that minute at the
+   48px/hour scale. The now-line is drawn only when the viewed date is
+   today (see timelineHtml); it is positioned on render, and renderAll is
+   re-run once a minute (guarded: not while dragging or while a modal is
+   open) so the line moves without a live per-second timer. */
+function todayKey(){ return toKey(new Date()); }
+function nowMinutes(){ const n = new Date(); return n.getHours()*60 + n.getMinutes(); }
+function nowLineTop(minutes){ return (minutes / 60) * PX_PER_HOUR; }
+function nowLineHtml(date){
+  if (date !== todayKey()) return "";
+  const mins = nowMinutes();
+  return '<div class="now-line" style="top:' + nowLineTop(mins) + 'px" aria-hidden="true"><span class="now-label">now · ' + fmtClock(mins) + '</span></div>';
+}
+/* Dim Past Hours toggle (issue #6). Kept OUT of the main state object, in
+   its own localStorage key "timeblocking.dimPast" ("1"/"0"), default off.
+   When on, hour rows and blocks that end before the current time on
+   today's date get the "past" class (opacity ~0.45 via CSS). Other dates
+   are never dimmed — there is no "past" relative to a future/past day. */
+const DIM_PAST_KEY = "timeblocking.dimPast";
+function loadDimPast(){
+  try { return localStorage.getItem(DIM_PAST_KEY) === "1"; } catch(e){ return false; }
+}
+function saveDimPast(v){
+  try { localStorage.setItem(DIM_PAST_KEY, v ? "1" : "0"); } catch(e){}
+}
+let dimPast = loadDimPast();
+function isPastBlock(b, date, nowMin){
+  if (date !== todayKey()) return false;
+  // End of the block's portion on this day: overnight spill ends at spill.
+  const end = b.date === date ? b.startMinutes + b.durationMinutes
+    : (b.date === addDays(date, -1) ? b.startMinutes + b.durationMinutes - DAY_MINUTES : -1);
+  return end > 0 && end <= nowMin;
+}
+/* CSS classes for one block, from the existing `firmness` field only (no
+   new field): "non-negotiable" (slate + hatch + lock), "aspirational"
+   (dashed border), "task-block" (block with a taskId = committed
+   work/project, solid 2px border), "parallel" (overlaps another block
+   that day), "past" (ended before now, only when Dim Past is on). A block
+   can carry several at once, e.g. non-negotiable + parallel. */
+function blockClasses(b, opts){
+  opts = opts || {};
+  let cls = "block";
+  const firm = normalizeFirmness(b.firmness);
+  if (firm === "non-negotiable") cls += " non-negotiable";
+  else if (firm === "aspirational") cls += " aspirational";
+  if (b.taskId) cls += " task-block";
+  if (opts.parallel) cls += " parallel";
+  if (opts.past) cls += " past";
+  return cls;
+}
 function blockHtml(b, opts){
   opts = opts || {};
   const c = catById(b.categoryId);
@@ -660,30 +1058,53 @@ function blockHtml(b, opts){
   const spillNote = b.startMinutes + b.durationMinutes > DAY_MINUTES ? " · ends " + fmtClock(b.startMinutes + b.durationMinutes, true) : "";
   const buf = bufferLabel(b);
   const firm = normalizeFirmness(b.firmness) !== "flexible" ? FIRMNESS_LABELS[normalizeFirmness(b.firmness)] : "";
-  return '<div class="block" data-block-id="' + b.id + '" style="top:' + top + 'px;height:' + height + 'px;background:' + color + '33;border-color:' + color + '" title="' + esc(b.title + " · " + fmtTimeRange(b) + (firm ? " · " + firm : "") + (buf ? " · " + buf : "")) + '">' +
-    '<div class="bt">' + esc(b.title) + '</div>' +
-    '<div class="bm">' + fmtClock(b.startMinutes) + '–' + fmtClock(b.startMinutes + b.durationMinutes, true) + ' · ' + fmtDuration(b.durationMinutes) + spillNote + (buf ? ' · ' + esc(buf) : '') + '</div>' +
+  const lock = isNonNegotiable(b) ? "🔒 " : "";
+  const parallelTag = opts.parallel ? " · ∥ parallel" : "";
+  return '<div class="' + blockClasses(b, opts) + '" data-block-id="' + b.id + '" style="top:' + top + 'px;height:' + height + 'px;background:' + color + '33;border-color:' + color + '" title="' + esc(b.title + " · " + fmtTimeRange(b) + (firm ? " · " + firm : "") + (buf ? " · " + buf : "") + (opts.parallel ? " · Parallel — overlaps another block" : "")) + '">' +
+    '<div class="bt">' + lock + esc(b.title) + '</div>' +
+    '<div class="bm">' + fmtClock(b.startMinutes) + '–' + fmtClock(b.startMinutes + b.durationMinutes, true) + ' · ' + fmtDuration(b.durationMinutes) + spillNote + (firm ? ' · ' + esc(firm) : '') + (buf ? ' · ' + esc(buf) : '') + parallelTag + '</div>' +
     (opts.noResize ? "" : '<div class="resize" data-resize="' + b.id + '" title="Drag to resize (5 min snap)"></div>') +
     '</div>';
 }
-function spillHtml(date){
+function spillHtml(date, parallelIds, nowMin){
   // Portion of yesterday's overnight blocks that lands in this day, shown dashed at the top.
+  // Issue #6: the spill keeps its firmness/task styling (via blockClasses)
+  // and the parallel/past indicators, like a normal block.
   const prev = addDays(date, -1);
   return state.blocks.filter(b => b.date === prev && b.startMinutes + b.durationMinutes > DAY_MINUTES).map(b => {
     const spill = b.startMinutes + b.durationMinutes - DAY_MINUTES;
     const c = catById(b.categoryId); const color = c ? c.color : "#94a3b8";
     const height = Math.max(20, (spill / 60) * PX_PER_HOUR);
-    return '<div class="block spill" data-block-id="' + b.id + '" style="top:0;height:' + height + 'px;background:' + color + '33;border-color:' + color + '" title="' + esc(b.title + " · overnight portion 00:00–" + fmtClock(spill) + " (started " + fmtClock(b.startMinutes) + " yesterday)") + '">' +
-      '<div class="bt">' + esc(b.title) + ' (overnight)</div><div class="bm">00:00–' + fmtClock(spill) + ' · ' + fmtDuration(spill) + ' of this day</div></div>';
+    const parallel = parallelIds ? parallelIds.has(b.id) : false;
+    const past = dimPast && isPastBlock(b, date, nowMin);
+    const lock = isNonNegotiable(b) ? "🔒 " : "";
+    return '<div class="' + blockClasses(b, {parallel, past}) + ' spill" data-block-id="' + b.id + '" style="top:0;height:' + height + 'px;background:' + color + '33;border-color:' + color + '" title="' + esc(b.title + " · overnight portion 00:00–" + fmtClock(spill) + " (started " + fmtClock(b.startMinutes) + " yesterday)" + (parallel ? " · Parallel — overlaps another block" : "")) + '">' +
+      '<div class="bt">' + lock + esc(b.title) + ' (overnight)</div><div class="bm">00:00–' + fmtClock(spill) + ' · ' + fmtDuration(spill) + ' of this day' + (parallel ? ' · ∥ parallel' : '') + '</div></div>';
   }).join("");
 }
 function timelineHtml(date){
+  const isToday = date === todayKey();
+  const nowMin = nowMinutes();
+  const parallelIds = parallelIdsForDay(date);
   let hours = "";
   for (let h = 0; h < 24; h++){
-    hours += '<div class="hour" data-hour="' + h + '"><span class="hour-label">' + pad(h) + ':00</span><span class="half"></span></div>';
+    // An hour row is "past" when the whole hour has ended before now.
+    const past = dimPast && isToday && (h + 1) * 60 <= nowMin;
+    hours += '<div class="hour' + (past ? " past" : "") + '" data-hour="' + h + '"><span class="hour-label">' + pad(h) + ':00</span><span class="half"></span></div>';
   }
-  return '<div class="timeline" data-date="' + date + '"><div class="timeline-scroll">' + hours +
-    blocksForDay(date).map(b => blockHtml(b)).join("") + spillHtml(date) + '</div></div>';
+  const dayBlocks = blocksForDay(date).map(b => blockHtml(b, {
+    parallel: parallelIds.has(b.id),
+    past: dimPast && isPastBlock(b, date, nowMin)
+  })).join("");
+  return '<div class="timeline' + (dimPast && isToday ? " dim-past" : "") + '" data-date="' + date + '"><div class="timeline-scroll">' + hours +
+    dayBlocks + spillHtml(date, parallelIds, nowMin) + nowLineHtml(date) + '</div></div>';
+}
+function legendHtml(){
+  return '<span><span class="sw nn"></span>🔒 Non-Negotiable (hatched slate)</span>' +
+    '<span><span class="sw task"></span>Committed work / project (solid border)</span>' +
+    '<span><span class="sw asp"></span>Aspirational (dashed border)</span>' +
+    '<span><span class="sw par"></span>∥ Parallel (double left border)</span>' +
+    '<span>Red line = now</span>';
 }
 function renderCalendar(){
   const cal = $("#calendar");
@@ -694,6 +1115,7 @@ function renderCalendar(){
     $("#calTitle").textContent = fmtDayTitle(anchor);
     $("#calSub").textContent = fmtDuration(day.free) + " free · " + fmtDuration(day.clockUsed) + " used · " + day.blockCount + " blocks";
     $("#viewLabel").textContent = "Day view (default)";
+    $("#blockLegend").innerHTML = legendHtml();
     $("#overBanner").innerHTML = day.overcommitted
       ? '<div class="over-banner">⚠️ Overcommitted day — ' + fmtDuration(day.assigned) + ' assigned, more than the 24h the day holds. Scheduling is allowed; this is a flag, not a block.</div>' : "";
     cal.innerHTML = timelineHtml(anchor);
@@ -704,6 +1126,7 @@ function renderCalendar(){
     $("#calTitle").textContent = "Week of " + fmtDayShort(ws) + " – " + fmtDayShort(we);
     $("#calSub").textContent = fmtDuration(week.free) + " free this week · " + week.overDays + " overcommitted day(s)";
     $("#viewLabel").textContent = "Week view — Monday to Sunday";
+    $("#blockLegend").innerHTML = legendHtml();
     $("#overBanner").innerHTML = week.overDays
       ? '<div class="over-banner">⚠️ ' + week.overDays + ' overcommitted day(s) this week.</div>' : "";
     let html = '<div class="week-grid">';
@@ -721,6 +1144,7 @@ function renderCalendar(){
     $("#calTitle").textContent = fmtMonthTitle(anchor);
     $("#calSub").textContent = "Covers " + ms + " to " + me + " only (" + month.days + " days) · " + fmtDuration(month.free) + " free · " + month.overDays + " overcommitted day(s)";
     $("#viewLabel").textContent = "Month view — click a day to open it";
+    $("#blockLegend").innerHTML = "";
     $("#overBanner").innerHTML = month.overDays
       ? '<div class="over-banner">⚠️ ' + month.overDays + ' overcommitted day(s) in ' + fmtMonthTitle(anchor) + '.</div>' : "";
     const firstDow = (parseKey(ms).getDay() + 6) % 7; // Monday-first
@@ -752,6 +1176,7 @@ function minutesFromEvent(timeline, ev){
 }
 function placeTask(taskId, date, startMinutes){
   const task = taskById(taskId); if (!task) return;
+  if (normalizeStatus(task.status) !== "active") return; // parked tasks must be promoted first (issue #8)
   const starts = occurrenceStarts(clampToHorizon(date), startMinutes, task.recurrence);
   let created = 0;
   const firm = firmnessForTask(task);
@@ -829,7 +1254,10 @@ function categoryOptions(selectedId){
 }
 function openTaskModal(task, preset){
   const isNew = !task;
-  const t = task || {title:"", durationMinutes:60, categoryId:state.categories[0] ? state.categories[0].id : null, priority:"normal", notes:"", recurrence:"once", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0};
+  const t = task || {title:"", durationMinutes:60, estimatedTotalMinutes:60, qualityMultiplier:1, categoryId:state.categories[0] ? state.categories[0].id : null, priority:"normal", notes:"", recurrence:"once", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0};
+  // Issue #5: pre-#5 tasks (or an import) may lack the new fields — show the migrated defaults in the form.
+  t.estimatedTotalMinutes = normalizeEstimatedTotalMinutes(t.estimatedTotalMinutes, t.durationMinutes);
+  t.qualityMultiplier = normalizeQualityMultiplier(t.qualityMultiplier);
   const p = preset || {};
   openModal('<h2>' + (isNew ? "New task" : "Edit task") + '</h2>' +
     '<p class="hint">A task with no blocks lives on the board. Scheduling it here creates its blocks — every occurrence up front through 31 Dec 2027 for a recurring task. Hourly is the exception: every hour on the first day only, from the start time to midnight.</p>' +
@@ -837,7 +1265,10 @@ function openTaskModal(task, preset){
     '<label>Title</label><input name="title" required maxlength="120" value="' + esc(t.title) + '" style="width:100%">' +
     '<div class="row2"><div><label>Duration (minutes)</label><input name="duration" type="number" min="5" max="2880" step="5" required value="' + t.durationMinutes + '"></div>' +
     '<div><label>Category</label><select name="category" style="width:100%">' + categoryOptions(t.categoryId) + '</select></div></div>' +
-    '<div class="row2"><div><label>Priority</label><select name="priority" style="width:100%">' +
+    '<div class="row2"><div><label>Estimated total (minutes)</label><input name="estimatedTotal" type="number" min="5" max="100000" step="5" required value="' + t.estimatedTotalMinutes + '" title="Total effort for the whole project, across all sessions"></div>' +
+    '<div><label>Quality Multiplier</label><select name="qualityMultiplier" style="width:100%">' + qualityMultiplierOptions(t.qualityMultiplier) + '</select></div></div>' +
+    '<p class="hint">Estimated total is for the whole project, not one session — e.g. 120 min total in 60-min sessions stays on the board until 2h is scheduled. Adjusted estimate = estimated total × quality multiplier (1.0x Quick, 1.5x Thorough, 2.0x Deep/Right Way).</p>' +
+    '<div class="row2"><div><label>Priority</label><select name="priority" style="width:100%">'+
       Object.keys(PRIORITY_LABELS).map(k => '<option value="' + k + '"' + (t.priority === k ? " selected" : "") + '>' + PRIORITY_LABELS[k] + (k === "normal" ? " (no priority)" : "") + '</option>').join("") + '</select></div>' +
     '<div><label>Recurrence</label><select name="recurrence" style="width:100%">' +
       Object.keys(RECURRENCE_LABELS).map(k => '<option value="' + k + '"' + (t.recurrence === k ? " selected" : "") + '>' + RECURRENCE_LABELS[k] + '</option>').join("") + '</select></div></div>' +
@@ -848,10 +1279,80 @@ function openTaskModal(task, preset){
     '<label>Schedule now? (optional — leave blank to keep it on the board)</label>' +
     '<div class="row2"><div><label>Date</label><input name="date" type="date" min="2026-01-01" max="2027-12-31" value="' + esc(p.date || "") + '" style="width:100%"></div>' +
     '<div><label>Start time</label><input name="start" type="time" value="' + esc(p.start || "") + '" style="width:100%"></div></div>' +
+    '<div class="eval-box"><h3>🔍 Evaluate Commitment — “Can I take this on?”</h3>' +
+    '<p class="hint">Optional reality check, before you save. It previews this commitment against your <b>discretionary</b> free time from today (' + esc(anchor) + ') to the deadline — night hours, gaps under 30 min and protected buffers are already excluded. Estimated hours are used as given; no quality multiplier is applied yet (issue #5). Saving without evaluating is allowed.</p>' +
+    '<div class="row3"><div><label>Estimated total hours</label><input id="evalHours" type="number" min="0.5" max="1000" step="0.5" placeholder="e.g. 6" style="width:100%"></div>' +
+    '<div><label>Deadline</label><input id="evalDeadline" type="date" min="2026-01-01" max="2027-12-31" value="' + esc(addDays(anchor, 7)) + '" style="width:100%"></div>' +
+    '<div><label>Preferred block size (min)</label><input id="evalBlockSize" type="number" min="5" max="1440" step="5" value="' + t.durationMinutes + '" style="width:100%"></div></div>' +
+    '<div style="margin-top:10px"><button type="button" id="evalBtn">Preview impact</button></div>' +
+    '<div id="evalPreview" aria-live="polite"></div>' +
+    '<label class="eval-confirm" id="evalConfirmWrap" style="display:none"><input type="checkbox" id="evalConfirm"><span>I understand this pushes discretionary capacity below zero.</span></label>' +
+    '</div>' +
     '<div class="foot"><button type="button" id="cancelBtn">Cancel</button>' +
     (task ? '<button type="button" class="danger" id="delTaskBtn">Delete task</button>' : "") +
     '<button type="submit" class="primary">' + (isNew ? "Create task" : "Save task") + '</button></div></form>');
   $("#cancelBtn").onclick = closeModal;
+  // ---- Issue #2: Evaluate Commitment ----
+  // evalState holds the last preview for the inputs as they were when
+  // "Preview impact" was clicked. The submit handler re-computes from the
+  // live inputs anyway, so changing the inputs after a preview cannot
+  // smuggle a below-zero commitment past the confirmation checkbox.
+  let evalState = null;
+  let evalBlockSizeTouched = false;
+  const evalHoursEl = $("#evalHours"), evalDeadlineEl = $("#evalDeadline"), evalBlockSizeEl = $("#evalBlockSize");
+  const evalPreviewEl = $("#evalPreview"), evalConfirmWrap = $("#evalConfirmWrap"), evalConfirmEl = $("#evalConfirm");
+  function evalInputs(){
+    const hours = parseFloat(evalHoursEl.value);
+    return {
+      hours: Number.isFinite(hours) ? hours : 0,
+      deadline: clampToHorizon(evalDeadlineEl.value || addDays(anchor, 7)),
+      blockSize: Math.max(5, parseInt(evalBlockSizeEl.value, 10) || t.durationMinutes || 60)
+    };
+  }
+  function renderEvalPreview(r){
+    const cls = r.belowZero ? "over" : r.tightDays > 0 || r.overDays > 0 ? "tight" : "ok";
+    const verdict = r.belowZero ? "⚠️ This pushes discretionary capacity below zero."
+      : r.overDays > 0 ? "⚠️ This would overcommit " + r.overDays + " day(s)."
+      : r.tightDays > 0 ? "⚠️ Tight — " + r.tightDays + " day(s) would be left with under 60 min discretionary."
+      : "✓ This fits within your discretionary capacity.";
+    const crowded = r.crowdedOut.length
+      ? "<p style='margin:6px 0 0'><b>Crowded out</b> — these Flexible / Important backlog tasks no longer fit in the remaining discretionary time:</p><ul>" +
+        r.crowdedOut.map(c => "<li>" + esc(c.title) + " — " + fmtDuration(c.durationMinutes) + " · " + PRIORITY_LABELS[c.priority] + " · " + FIRMNESS_LABELS[c.firmness] + "</li>").join("") + "</ul>" +
+        (r.crowdedOutCount > r.crowdedOut.length ? "<p style='margin:4px 0 0'>…and " + (r.crowdedOutCount - r.crowdedOut.length) + " more.</p>" : "")
+      : "<p style='margin:6px 0 0'>No Flexible / Important backlog task is crowded out.</p>";
+    evalPreviewEl.innerHTML = '<div class="eval-result ' + cls + '">' +
+      "<b>" + verdict + "</b><br>" +
+      "Discretionary in window (" + r.from + " to " + r.to + ", " + r.days + " day" + (r.days === 1 ? "" : "s") + "): <b>" + fmtDuration(r.discretionaryMinutes) + "</b> · " +
+      "This commitment: <b>" + fmtDuration(r.estimatedMinutes) + "</b> (" + r.sessions + " × " + fmtDuration(r.blockSizeMinutes) + " blocks) · " +
+      "Remaining discretionary: <b>" + fmtDuration(r.remainingMinutes) + "</b><br>" +
+      "Tight days: <b>" + r.tightDays + "</b>" + (r.tightDates.length ? " (" + r.tightDates.slice(0, 5).join(", ") + (r.tightDates.length > 5 ? ", …" : "") + ")" : "") + " · " +
+      "Overcommitted days: <b>" + r.overDays + "</b>" + (r.overDates.length ? " (" + r.overDates.slice(0, 5).join(", ") + (r.overDates.length > 5 ? ", …" : "") + ")" : "") +
+      (r.windowOvercommitted ? " · total assigned + this commitment exceeds " + r.days + " × 24h" : "") + "<br>" +
+      "<span style='font-size:12px'>Rules: work is spread evenly (share = estimated ÷ days). Tight = a day left with &lt; 60 min discretionary after its share. Overcommitted = a day's assigned time + its share &gt; 24h (days already overcommitted count).</span>" +
+      crowded + "</div>";
+    evalConfirmWrap.style.display = r.belowZero ? "flex" : "none";
+    if (!r.belowZero) evalConfirmEl.checked = false;
+  }
+  function runEval(){
+    const inp = evalInputs();
+    if (!inp.hours || inp.hours <= 0){
+      evalPreviewEl.innerHTML = '<div class="eval-result tight">Enter an estimated total hours above 0 to preview the impact.</div>';
+      evalConfirmWrap.style.display = "none"; evalState = null; return null;
+    }
+    if (inp.deadline < anchor){
+      evalPreviewEl.innerHTML = '<div class="eval-result tight">Deadline must be on or after ' + esc(anchor) + ' (today, the start of the window).</div>';
+      evalConfirmWrap.style.display = "none"; evalState = null; return null;
+    }
+    const r = evaluateCommitment(state.blocks, Math.round(inp.hours * 60), anchor, inp.deadline, unscheduledTasks(), inp.blockSize);
+    evalState = r; renderEvalPreview(r); return r;
+  }
+  $("#evalBtn").addEventListener("click", runEval);
+  evalBlockSizeEl.addEventListener("input", () => { evalBlockSizeTouched = true; });
+  // Keep the preferred block size in step with the task duration until the
+  // user edits it by hand (default = the task duration).
+  $("#taskForm [name=duration]").addEventListener("input", ev => {
+    if (!evalBlockSizeTouched){ const v = parseInt(ev.target.value, 10); if (Number.isFinite(v) && v > 0) evalBlockSizeEl.value = v; }
+  });
   // Issue #4: picking a category offers that category's firmness as the
   // task default (e.g. Sleep → Non-Negotiable); the dropdown stays editable.
   $("#taskForm [name=category]").addEventListener("change", ev => {
@@ -861,11 +1362,27 @@ function openTaskModal(task, preset){
   const delBtn = $("#delTaskBtn"); if (delBtn) delBtn.onclick = () => { deleteTask(task.id); closeModal(); };
   $("#taskForm").addEventListener("submit", ev => {
     ev.preventDefault();
+    // Issue #2: if an estimate was entered, re-compute the impact from the
+    // live inputs. A below-zero result needs the explicit confirmation
+    // checkbox; otherwise the save is blocked and the preview is shown.
+    // No estimate entered = no evaluation = saving is allowed as normal.
+    const evalInp = evalInputs();
+    if (evalInp.hours > 0 && evalInp.deadline >= anchor){
+      const r = evaluateCommitment(state.blocks, Math.round(evalInp.hours * 60), anchor, evalInp.deadline, unscheduledTasks(), evalInp.blockSize);
+      evalState = r; renderEvalPreview(r);
+      if (r.belowZero && !evalConfirmEl.checked){
+        alert("This commitment pushes discretionary capacity below zero (" + fmtDuration(r.remainingMinutes) + " remaining). Tick “I understand this pushes discretionary capacity below zero” to save it anyway.");
+        evalConfirmEl.focus();
+        return;
+      }
+    }
     const f = new FormData(ev.target);
     const bufs = bufferMinutesFromPreset(String(f.get("bufferPreset") || "none"));
     const vals = {
       title: String(f.get("title")).trim(),
       durationMinutes: Math.max(5, Math.min(2880, parseInt(f.get("duration"), 10) || 60)),
+      estimatedTotalMinutes: 0, // filled below, once durationMinutes is known
+      qualityMultiplier: normalizeQualityMultiplier(f.get("qualityMultiplier")),
       categoryId: f.get("category") || null,
       priority: f.get("priority"),
       notes: String(f.get("notes") || ""),
@@ -874,10 +1391,13 @@ function openTaskModal(task, preset){
       bufferBeforeMinutes: bufs[0],
       bufferAfterMinutes: bufs[1],
     };
+    // Issue #5: estimated total defaults to one session's duration when
+    // blank/invalid, and is at least 5 minutes.
+    vals.estimatedTotalMinutes = Math.max(5, normalizeEstimatedTotalMinutes(f.get("estimatedTotal"), vals.durationMinutes));
     const date = String(f.get("date") || "");
     const startStr = String(f.get("start") || "");
     if (isNew){
-      const nt = Object.assign({id:uid()}, vals);
+      const nt = Object.assign({id:uid(), status:"active"}, vals);
       state.tasks.push(nt);
       if (date && startStr){
         const hm = startStr.split(":").map(Number);
@@ -887,7 +1407,7 @@ function openTaskModal(task, preset){
       Object.assign(task, vals);
       // Keep existing blocks in sync on title/category/priority/notes/firmness/buffers (times stay as placed).
       for (const b of state.blocks) if (b.taskId === task.id){ b.title = task.title; b.categoryId = task.categoryId; b.priority = task.priority; b.notes = task.notes; b.firmness = task.firmness; b.bufferBeforeMinutes = task.bufferBeforeMinutes; b.bufferAfterMinutes = task.bufferAfterMinutes; }
-      if (date && startStr && taskBlockCount(task.id) === 0){
+      if (date && startStr && scheduledMinutes(task.id) < adjustedEstimateMinutes(task)){
         const hm = startStr.split(":").map(Number);
         for (const occ of occurrenceStarts(date, hm[0]*60+hm[1], task.recurrence)) state.blocks.push({id:uid(), taskId:task.id, title:task.title, date:occ.date, startMinutes:occ.startMinutes, durationMinutes:task.durationMinutes, categoryId:task.categoryId, priority:task.priority, notes:task.notes, origin:"task", firmness:firmnessForTask(task), bufferBeforeMinutes:task.bufferBeforeMinutes, bufferAfterMinutes:task.bufferAfterMinutes});
       }
@@ -979,7 +1499,7 @@ function openBlockModal(block, date, startMinutes){
 }
 function deleteBlock(id){
   const b = blockById(id); if (!b) return;
-  if (!confirm("Delete the block “" + b.title + "” on " + b.date + "?" + (b.taskId && taskBlockCount(b.taskId) === 1 ? " Its task will return to the board." : ""))) return;
+  if (!confirm("Delete the block “" + b.title + "” on " + b.date + "?" + (b.taskId && scheduledMinutes(b.taskId) - b.durationMinutes < adjustedEstimateMinutes(taskById(b.taskId)) ? " Its task will return to (or stay on) the board." : ""))) return;
   state.blocks = state.blocks.filter(x => x.id !== id);
   saveState(); renderAll();
 }
@@ -1118,6 +1638,7 @@ $("#nextBtn").addEventListener("click", () => { anchor = addDays(anchor, view ==
 $("#todayBtn").addEventListener("click", () => { anchor = clampToHorizon(toKey(new Date())); renderAll(); });
 $("#dateInput").addEventListener("change", ev => { if (ev.target.value) { anchor = clampToHorizon(ev.target.value); renderAll(); } });
 $$(".view-btn").forEach(b => b.addEventListener("click", () => { view = b.dataset.view; renderAll(); }));
+$("#reviewBtn").addEventListener("click", openReviewModal);
 $("#newTaskBtn").addEventListener("click", () => openTaskModal(null));
 $("#templateBtn").addEventListener("click", openTemplateModal);
 $("#catsBtn").addEventListener("click", openCategoriesModal);
@@ -1145,6 +1666,23 @@ $("#resetBtn").addEventListener("click", () => {
   state = seedState(); saveState(); selectedTaskId = null; renderAll();
 });
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") closeModal(); });
+/* Issue #6 — Dim Past Hours toggle: persisted in its own localStorage key
+   (see DIM_PAST_KEY), default off; re-renders the calendar on change. */
+$("#dimPastToggle").checked = dimPast;
+$("#dimPastToggle").addEventListener("change", ev => {
+  dimPast = ev.target.checked;
+  saveDimPast(dimPast);
+  renderAll();
+});
+/* Issue #6 — move the Current Time line once a minute. Guarded so it never
+   re-renders mid-drag (which would drop the block) or while a modal is
+   open (which would close it); the next render after the guard clears
+   picks the new position up. Day/Week only — month view has no timeline. */
+setInterval(() => {
+  if (dragState) return;
+  if ($("#modalRoot").innerHTML) return;
+  if (view === "day" || view === "week") renderAll();
+}, 60000);
 
 renderAll();
 </script>
