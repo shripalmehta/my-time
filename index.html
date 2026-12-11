@@ -174,6 +174,7 @@
     Free time = unallocated clock time (24h − clock time covered by blocks). Parallel blocks count the shared clock time once;
     “assigned” is the raw sum of block minutes, so assigned − clock used = parallel time. A day is overcommitted when assigned &gt; 24h.
     Overnight blocks are split at midnight for day counts (e.g. sleep 23:00–07:00 counts 1h on the first day and 7h on the next).
+    Discretionary (usable) free time — the big number on the Free cards — is raw free time minus night hours (23:00–07:00), minus free gaps under 30 minutes, minus protected buffers (none yet — issue #4).
     The month card covers only the days of that month (for December: 1–31 Dec).
   </footer>
 </div>
@@ -226,6 +227,79 @@ function fmtMonthTitle(key){ return parseKey(key).toLocaleDateString(undefined, 
 function snap5(min){ return Math.max(0, Math.round(min/5)*5); }
 const PRIORITY_LABELS = {urgent:"Urgent", important:"Important", normal:"Normal", avoid:"Avoid"};
 const RECURRENCE_LABELS = {once:"One-off", hourly:"Hourly", daily:"Daily", weekly:"Weekly", fortnightly:"Fortnightly", monthly:"Monthly"};
+const FIRMNESS_VALUES = ["non-negotiable", "flexible", "aspirational"];
+const FIRMNESS_LABELS = {"non-negotiable":"Non-Negotiable", flexible:"Flexible", aspirational:"Aspirational"};
+/* Issue #4 — firmness. Every category, task, block and template item carries
+   a `firmness` field ("non-negotiable" | "flexible" | "aspirational", default
+   "flexible"). Saved data written before #4 has no firmness field and must
+   default to "flexible" — see migrateState() in the state section below.
+   Issue #6 will use firmness for block colours/styling; this issue only
+   stores it, shows it in forms/tooltips, and counts it (below). */
+function normalizeFirmness(v){ return FIRMNESS_VALUES.includes(v) ? v : "flexible"; }
+function isNonNegotiable(item){ return !!item && normalizeFirmness(item.firmness) === "non-negotiable"; }
+/* Buffers (issue #4) are stored on a task/block/template item as
+   `bufferBeforeMinutes` / `bufferAfterMinutes` (numbers, 0 by default).
+   They are NOT separate visible blocks on the timeline — they are counted
+   as protected time for the day and shown in the block tooltip/subtitle. */
+function normalizeBufferMinutes(v){ const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : 0; }
+function bufferPresetFromMinutes(before, after){
+  before = normalizeBufferMinutes(before); after = normalizeBufferMinutes(after);
+  if (before > 0 && after > 0) return "both15";
+  if (before > 0) return "before15";
+  if (after > 0) return "after15";
+  return "none";
+}
+function bufferMinutesFromPreset(preset){
+  if (preset === "before15") return [15, 0];
+  if (preset === "after15") return [0, 15];
+  if (preset === "both15") return [15, 15];
+  return [0, 0];
+}
+function bufferLabel(item){
+  const before = normalizeBufferMinutes(item && item.bufferBeforeMinutes);
+  const after = normalizeBufferMinutes(item && item.bufferAfterMinutes);
+  if (!before && !after) return "";
+  if (before && after) return "+" + (before + after) + "m buffer (" + before + "m before & " + after + "m after)";
+  return "+" + (before || after) + "m buffer " + (before ? "before" : "after");
+}
+/* Issue #4 — protected-time hooks for issue #1 (Discretionary Free Time).
+   `bufferMinutesForDay(blocks, date)` returns the buffer minutes attached to
+   blocks whose date is `date`. `protectedMinutesForDay(blocks, date)` returns
+   non-negotiable clock minutes for the day (union of the day's
+   non-negotiable intervals, so parallel non-negotiable blocks share the
+   clock time once — same rule as statsForDay) PLUS that day's buffer
+   minutes. Neither hook changes the metric cards (that is issue #1's job);
+   they only expose the numbers so #1 can call them. Overnight spill: a
+   non-negotiable block's portion after midnight counts on the next day,
+   matching statsForDay; its buffers stay on the block's own date. */
+function bufferMinutesForDay(blocks, date){
+  let total = 0;
+  for (const b of blocks){
+    if (b.date !== date) continue;
+    total += normalizeBufferMinutes(b.bufferBeforeMinutes) + normalizeBufferMinutes(b.bufferAfterMinutes);
+  }
+  return total;
+}
+function protectedMinutesForDay(blocks, date){
+  const nn = blocks.filter(isNonNegotiable);
+  const intervals = dayIntervals(nn, date);
+  const sorted = intervals.slice().sort((a, b) => a[0] - b[0]);
+  let clockUsed = 0, curS = -1, curE = -1;
+  for (const iv of sorted){
+    if (iv[0] > curE){ if (curE >= 0) clockUsed += curE - curS; curS = iv[0]; curE = iv[1]; }
+    else if (iv[1] > curE) curE = iv[1];
+  }
+  if (curE >= 0) clockUsed += curE - curS;
+  return clockUsed + bufferMinutesForDay(blocks, date);
+}
+function firmnessOptions(selected){
+  const sel = normalizeFirmness(selected);
+  return FIRMNESS_VALUES.map(v => '<option value="' + v + '"' + (v === sel ? " selected" : "") + '>' + FIRMNESS_LABELS[v] + '</option>').join("");
+}
+function bufferPresetOptions(selected){
+  const opts = [["none", "None"], ["before15", "+15m before"], ["after15", "+15m after"], ["both15", "+15m before & after"]];
+  return opts.map(o => '<option value="' + o[0] + '"' + (o[0] === selected ? " selected" : "") + '>' + o[1] + '</option>').join("");
+}
 
 /* ---------- day / range stats (union of intervals; assigned = raw sum) ---------- */
 function dayIntervals(blocks, date){
@@ -264,6 +338,88 @@ function statsForRange(blocks, from, to){
   }
   return {clockUsed, assigned, parallel: assigned - clockUsed, free: days*DAY_MINUTES - clockUsed, overcommitted: overDays>0, blockCount, days, overDays};
 }
+/* ---------- discretionary (usable) free time — issue #1 ---------- */
+/* Discretionary free time = raw clock free time MINUS free time in the
+   night hours (23:00-07:00 by default), MINUS free gaps too short to hold
+   a real task (< 30 min by default), MINUS protected buffers.
+   Protected buffers are filled in by issue #4 (bufferMinutesForDay) and
+   are subtracted from discretionary minutes for the day (capped at 0).
+   There is no settings UI
+   in this issue; the values live in state.settings and can be tuned later
+   (issue #4 / #7 may add UI for them).
+   Discretionary is computed from the actual free intervals of each day
+   (union of blocks, split at midnight, as statsForDay already does), not
+   by subtracting totals: a free interval straddling 23:00 or 07:00 counts
+   only its usable part, and a free interval whose usable part is < 30 min
+   counts 0. Later issues #2, #3 and #9 reuse discretionaryForDay /
+   discretionaryForRange. */
+const DEFAULT_SETTINGS = {nightStartMinutes: 23*60, nightEndMinutes: 7*60, minUsableGapMinutes: 30};
+function getSettings(){ return state && state.settings ? Object.assign({}, DEFAULT_SETTINGS, state.settings) : Object.assign({}, DEFAULT_SETTINGS); }
+function ensureSettings(){
+  // Old saved state (or an import) may have no settings object: default it.
+  if (!state.settings || typeof state.settings !== "object") state.settings = {};
+  state.settings = Object.assign({}, DEFAULT_SETTINGS, state.settings);
+}
+/* Minutes of protected buffer on a day. Filled in by issue #4: delegates
+   to bufferMinutesForDay(blocks, date) — buffers attached to that day's
+   blocks. Kept as a (date) wrapper for issue #1's callers; discretionary
+   calculation below calls bufferMinutesForDay(blocks, date) directly so it
+   works on any block list, not just state.blocks. */
+function protectedBufferMinutesForDay(date){ return (typeof bufferMinutesForDay === "function" && state && state.blocks) ? bufferMinutesForDay(state.blocks, date) : 0; }
+/* Busy intervals of a day, merged so overlapping/parallel blocks count once. */
+function mergedBusyIntervals(blocks, date){
+  const sorted = dayIntervals(blocks, date).slice().sort((a,b) => a[0]-b[0]);
+  const out = [];
+  for (const iv of sorted){
+    if (!out.length || iv[0] > out[out.length-1][1]) out.push([iv[0], iv[1]]);
+    else if (iv[1] > out[out.length-1][1]) out[out.length-1][1] = iv[1];
+  }
+  return out;
+}
+/* Free intervals of a day: the complement of the merged busy intervals. */
+function freeIntervalsForDay(blocks, date){
+  const busy = mergedBusyIntervals(blocks, date);
+  const free = [];
+  let cursor = 0;
+  for (const iv of busy){ if (iv[0] > cursor) free.push([cursor, iv[0]]); cursor = Math.max(cursor, iv[1]); }
+  if (cursor < DAY_MINUTES) free.push([cursor, DAY_MINUTES]);
+  return free;
+}
+/* Minutes of [s, e) that fall in the night window (nightStart..midnight
+   and midnight..nightEnd; assumes nightStart > nightEnd, i.e. overnight). */
+function nightOverlapMinutes(s, e, settings){
+  const overlap = (a, b) => Math.max(0, Math.min(e, b) - Math.max(s, a));
+  return overlap(settings.nightStartMinutes, DAY_MINUTES) + overlap(0, settings.nightEndMinutes);
+}
+/* Usable free time for one day. Returns minutes plus the breakdown so
+   later issues can show / reuse each exclusion. */
+function discretionaryForDay(blocks, date){
+  const settings = getSettings();
+  let rawFree = 0, nightExcluded = 0, fragmentExcluded = 0, minutes = 0;
+  for (const iv of freeIntervalsForDay(blocks, date)){
+    const len = iv[1] - iv[0];
+    rawFree += len;
+    const night = nightOverlapMinutes(iv[0], iv[1], settings);
+    nightExcluded += night;
+    const usable = len - night;
+    if (usable < settings.minUsableGapMinutes) fragmentExcluded += usable;
+    else minutes += usable;
+  }
+  const bufferExcluded = (typeof bufferMinutesForDay === "function") ? bufferMinutesForDay(blocks, date) : protectedBufferMinutesForDay(date);
+  minutes = Math.max(0, minutes - bufferExcluded);
+  return {minutes, rawFree, nightExcluded, fragmentExcluded, bufferExcluded};
+}
+/* Usable free time over a date range (inclusive), summed day by day. */
+function discretionaryForRange(blocks, from, to){
+  const total = {minutes:0, rawFree:0, nightExcluded:0, fragmentExcluded:0, bufferExcluded:0, days:0};
+  for (let d = from; d <= to; d = addDays(d, 1)){
+    const r = discretionaryForDay(blocks, d);
+    total.minutes += r.minutes; total.rawFree += r.rawFree;
+    total.nightExcluded += r.nightExcluded; total.fragmentExcluded += r.fragmentExcluded;
+    total.bufferExcluded += r.bufferExcluded; total.days++;
+  }
+  return total;
+}
 function occurrenceDates(anchor, recurrence){
   const out = [];
   if (recurrence === "once") return [anchor];
@@ -299,56 +455,77 @@ function clampPct(n){ return Math.max(0, Math.min(100, Math.round(n))); }
 /* ---------- seed data (matches Muse v1) ---------- */
 function seedState(){
   const cats = [
-    {id:"c-sleep",    name:"Sleep",         color:"#6366f1"},
-    {id:"c-work",     name:"Work",          color:"#0ea5e9"},
-    {id:"c-meals",    name:"Meals",         color:"#f59e0b"},
-    {id:"c-travel",   name:"Travel",        color:"#14b8a6"},
-    {id:"c-ready",    name:"Getting ready", color:"#ec4899"},
-    {id:"c-exercise", name:"Exercise",      color:"#22c55e"},
-    {id:"c-personal", name:"Personal",      color:"#a855f7"},
+    {id:"c-sleep",    name:"Sleep",         color:"#6366f1", firmness:"non-negotiable", bufferBeforeMinutes:0, bufferAfterMinutes:0},
+    {id:"c-work",     name:"Work",          color:"#0ea5e9", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0},
+    {id:"c-meals",    name:"Meals",         color:"#f59e0b", firmness:"non-negotiable", bufferBeforeMinutes:0, bufferAfterMinutes:0},
+    {id:"c-travel",   name:"Travel",        color:"#14b8a6", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0},
+    {id:"c-ready",    name:"Getting ready", color:"#ec4899", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0},
+    {id:"c-exercise", name:"Exercise",      color:"#22c55e", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0},
+    {id:"c-personal", name:"Personal",      color:"#a855f7", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0},
   ];
   const cat = name => cats.find(c => c.name === name).id;
   const template = [
-    {id:"t-sleep",   title:"Sleep",          startMinutes:23*60,     durationMinutes:8*60, categoryId:cat("Sleep"),         priority:"normal", notes:""},
-    {id:"t-ready",   title:"Get ready",      startMinutes:7*60,      durationMinutes:45,   categoryId:cat("Getting ready"), priority:"normal", notes:""},
-    {id:"t-break",   title:"Breakfast",      startMinutes:7*60+45,   durationMinutes:30,   categoryId:cat("Meals"),         priority:"normal", notes:""},
-    {id:"t-travel",  title:"Travel to work", startMinutes:8*60+15,   durationMinutes:45,   categoryId:cat("Travel"),        priority:"normal", notes:""},
-    {id:"t-lunch",   title:"Lunch",          startMinutes:13*60,     durationMinutes:45,   categoryId:cat("Meals"),         priority:"normal", notes:""},
-    {id:"t-dinner",  title:"Dinner",         startMinutes:19*60+30,  durationMinutes:45,   categoryId:cat("Meals"),         priority:"normal", notes:""},
+    {id:"t-sleep",   title:"Sleep",          startMinutes:23*60,     durationMinutes:8*60, categoryId:cat("Sleep"),         priority:"normal", notes:"", firmness:"non-negotiable", bufferBeforeMinutes:0, bufferAfterMinutes:0},
+    {id:"t-ready",   title:"Get ready",      startMinutes:7*60,      durationMinutes:45,   categoryId:cat("Getting ready"), priority:"normal", notes:"", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0},
+    {id:"t-break",   title:"Breakfast",      startMinutes:7*60+45,   durationMinutes:30,   categoryId:cat("Meals"),         priority:"normal", notes:"", firmness:"non-negotiable", bufferBeforeMinutes:0, bufferAfterMinutes:0},
+    {id:"t-travel",  title:"Travel to work", startMinutes:8*60+15,   durationMinutes:45,   categoryId:cat("Travel"),        priority:"normal", notes:"", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0},
+    {id:"t-lunch",   title:"Lunch",          startMinutes:13*60,     durationMinutes:45,   categoryId:cat("Meals"),         priority:"normal", notes:"", firmness:"non-negotiable", bufferBeforeMinutes:0, bufferAfterMinutes:0},
+    {id:"t-dinner",  title:"Dinner",         startMinutes:19*60+30,  durationMinutes:45,   categoryId:cat("Meals"),         priority:"normal", notes:"", firmness:"non-negotiable", bufferBeforeMinutes:0, bufferAfterMinutes:0},
   ];
   const tasks = [
-    {id:"task-gym",    title:"Gym",              durationMinutes:45, categoryId:cat("Exercise"), priority:"normal",    notes:"Weekly session.", recurrence:"weekly"},
-    {id:"task-dublin", title:"Plan Dublin trip", durationMinutes:60, categoryId:cat("Personal"), priority:"important", notes:"22–31 Dec 2026, two people. Flights + packing list.", recurrence:"once"},
-    {id:"task-review", title:"Weekly review",    durationMinutes:30, categoryId:cat("Work"),     priority:"normal",    notes:"Look at next week's blocks and free time.", recurrence:"once"},
-    {id:"task-read",   title:"Read a book",      durationMinutes:30, categoryId:cat("Personal"), priority:"normal",    notes:"", recurrence:"once"},
+    {id:"task-gym",    title:"Gym",              durationMinutes:45, categoryId:cat("Exercise"), priority:"normal",    notes:"Weekly session.", recurrence:"weekly", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0},
+    {id:"task-dublin", title:"Plan Dublin trip", durationMinutes:60, categoryId:cat("Personal"), priority:"important", notes:"22–31 Dec 2026, two people. Flights + packing list.", recurrence:"once", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0},
+    {id:"task-review", title:"Weekly review",    durationMinutes:30, categoryId:cat("Work"),     priority:"normal",    notes:"Look at next week's blocks and free time.", recurrence:"once", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0},
+    {id:"task-read",   title:"Read a book",      durationMinutes:30, categoryId:cat("Personal"), priority:"normal",    notes:"", recurrence:"once", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0},
   ];
   const blocks = [];
   // Routine template applied 10–16 Dec 2026 (starter range from v1).
   for (let d = "2026-12-10"; d <= "2026-12-16"; d = addDays(d, 1)){
     for (const item of template){
       blocks.push({id:uid(), taskId:null, title:item.title, date:d, startMinutes:item.startMinutes,
-        durationMinutes:item.durationMinutes, categoryId:item.categoryId, priority:item.priority, notes:item.notes, origin:"template"});
+        durationMinutes:item.durationMinutes, categoryId:item.categoryId, priority:item.priority, notes:item.notes, origin:"template",
+        firmness:item.firmness, bufferBeforeMinutes:item.bufferBeforeMinutes, bufferAfterMinutes:item.bufferAfterMinutes});
     }
   }
   // Gym: weekly 45 min, Mondays at 18:00 from Mon 14 Dec 2026, all occurrences up front through 31 Dec 2027.
   for (const d of occurrenceDates("2026-12-14", "weekly")){
     blocks.push({id:uid(), taskId:"task-gym", title:"Gym", date:d, startMinutes:18*60,
-      durationMinutes:45, categoryId:cat("Exercise"), priority:"normal", notes:"Weekly session.", origin:"task"});
+      durationMinutes:45, categoryId:cat("Exercise"), priority:"normal", notes:"Weekly session.", origin:"task",
+      firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0});
   }
-  return {categories:cats, tasks, blocks, template};
+  return {categories:cats, tasks, blocks, template, settings:Object.assign({}, DEFAULT_SETTINGS)};
 }
 
 /* ---------- state ---------- */
 let state;
+/* Issue #4 migration: data saved before #4 has no `firmness` or buffer
+   fields. Default every missing firmness to "flexible" and every missing
+   buffer to 0 minutes, in place, so old localStorage / imported JSON keeps
+   working unchanged. Also normalises any invalid stored values. */
+function migrateState(s){
+  if (!s) return s;
+  const fix = item => {
+    if (!item || typeof item !== "object") return;
+    item.firmness = normalizeFirmness(item.firmness);
+    item.bufferBeforeMinutes = normalizeBufferMinutes(item.bufferBeforeMinutes);
+    item.bufferAfterMinutes = normalizeBufferMinutes(item.bufferAfterMinutes);
+  };
+  (s.categories || []).forEach(fix);
+  (s.tasks || []).forEach(fix);
+  (s.blocks || []).forEach(fix);
+  (s.template || []).forEach(fix);
+  return s;
+}
 function loadState(){
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw){ const parsed = JSON.parse(raw); if (parsed && Array.isArray(parsed.blocks)) return parsed; }
+    if (raw){ const parsed = JSON.parse(raw); if (parsed && Array.isArray(parsed.blocks)) return migrateState(parsed); }
   } catch(e){ /* corrupted storage: fall through to seed */ }
   const s = seedState(); saveState(s); return s;
 }
 function saveState(s){ state = s || state; try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e){} }
 state = loadState();
+ensureSettings();
 
 let anchor = clampToHorizon(toKey(new Date())); // anchor date for the current view
 let view = "day";
@@ -359,6 +536,18 @@ const catById = id => state.categories.find(c => c.id === id);
 const taskById = id => state.tasks.find(t => t.id === id);
 const blockById = id => state.blocks.find(b => b.id === id);
 function taskBlockCount(taskId){ return state.blocks.filter(b => b.taskId === taskId).length; }
+/* Issue #4 inheritance: a block created from a task takes the task's firmness
+   and buffers; if the task has none set (pre-#4 data), it falls back to its
+   category's firmness, then "flexible". A block created from a template item
+   takes that item's firmness/buffers. */
+function firmnessForTask(task){
+  if (task && task.firmness) return normalizeFirmness(task.firmness);
+  const c = task ? catById(task.categoryId) : null;
+  return c ? normalizeFirmness(c.firmness) : "flexible";
+}
+function buffersForTask(task){
+  return [normalizeBufferMinutes(task && task.bufferBeforeMinutes), normalizeBufferMinutes(task && task.bufferAfterMinutes)];
+}
 function unscheduledTasks(){ return state.tasks.filter(t => taskBlockCount(t.id) === 0); }
 function blocksForDay(date){ return state.blocks.filter(b => b.date === date); }
 function fmtTimeRange(b){
@@ -379,32 +568,41 @@ function metricCard(label, big, rows, tone, fillPct){
     '<div class="big">' + big + '</div>' +
     rows.map(r => '<div class="row"><span>' + esc(r[0]) + '</span><b>' + r[1] + '</b></div>').join("") + '</div>';
 }
+/* The big number on the three Free cards is DISCRETIONARY (usable) free
+   time — raw clock free time minus night hours, minus gaps under 30 min,
+   minus protected buffers (0 until issue #4). Raw clock free time stays
+   visible as a secondary row, and the card fill % is discretionary /
+   total, so the fill gauge matches the big number (pre-task behaviour). */
 function renderMetrics(){
   const day = statsForDay(state.blocks, anchor);
+  const discDay = discretionaryForDay(state.blocks, anchor);
   const ws = weekStart(anchor), we = addDays(ws, 6);
   const week = statsForRange(state.blocks, ws, we);
+  const discWeek = discretionaryForRange(state.blocks, ws, we);
   const ms = monthStart(anchor), me = monthEnd(anchor);
   const month = statsForRange(state.blocks, ms, me);
+  const discMonth = discretionaryForRange(state.blocks, ms, me);
   const backlog = unscheduledTasks();
   const backlogMin = backlog.reduce((s,t) => s + t.durationMinutes, 0);
   const monthLabel = "Free this month · " + fmtMonthTitle(anchor) + " (" + ms.slice(8) + "–" + me.slice(8) + " " + parseKey(ms).toLocaleDateString(undefined,{month:"short"}) + " only)";
   $("#metrics").innerHTML =
-    metricCard("Free today · " + fmtDayShort(anchor), fmtDuration(day.free) + (day.overcommitted ? '<span class="flag">OVERCOMMITTED</span>' : ''),
-      [["Clock time used", fmtDuration(day.clockUsed) + " of 24h"], ["Assigned (raw sum)", fmtDuration(day.assigned)],
-       ["Parallel time", fmtDuration(day.parallel)], ["Blocks", String(day.blockCount)],
-       ["Sleep + fixed", "see blocks below"]],
-      day.overcommitted ? "bad" : day.free < 60 ? "warn" : "", day.free / DAY_MINUTES * 100) +
-    metricCard("Free this week · " + fmtDayShort(ws) + " – " + fmtDayShort(we), fmtDuration(week.free),
-      [["Clock time used", fmtDuration(week.clockUsed) + " of " + fmtDuration(week.days*DAY_MINUTES)],
+    metricCard("Free today · " + fmtDayShort(anchor), fmtDuration(discDay.minutes) + (day.overcommitted ? '<span class="flag">OVERCOMMITTED</span>' : ''),
+      [["Raw free", fmtDuration(discDay.rawFree)], ["Clock time used", fmtDuration(day.clockUsed) + " of 24h"], ["Assigned (raw sum)", fmtDuration(day.assigned)],
+       ["Parallel time", fmtDuration(day.parallel)], ["Blocks", String(day.blockCount)]],
+      day.overcommitted ? "bad" : discDay.minutes < 60 ? "warn" : "", discDay.minutes / DAY_MINUTES * 100) +
+    metricCard("Free this week · " + fmtDayShort(ws) + " – " + fmtDayShort(we), fmtDuration(discWeek.minutes),
+      [["Raw free", fmtDuration(discWeek.rawFree)],
+       ["Clock time used", fmtDuration(week.clockUsed) + " of " + fmtDuration(week.days*DAY_MINUTES)],
        ["Assigned (raw sum)", fmtDuration(week.assigned)], ["Parallel time", fmtDuration(week.parallel)],
        ["Blocks", String(week.blockCount)], ["Overcommitted days", String(week.overDays) + (week.overDays ? " ⚠️" : "")]],
-      week.overDays ? "bad" : "", week.free / (week.days * DAY_MINUTES) * 100) +
-    metricCard(monthLabel, fmtDuration(month.free),
-      [["Clock time used", fmtDuration(month.clockUsed) + " of " + fmtDuration(month.days*DAY_MINUTES)],
+      week.overDays ? "bad" : "", discWeek.minutes / (week.days * DAY_MINUTES) * 100) +
+    metricCard(monthLabel, fmtDuration(discMonth.minutes),
+      [["Raw free", fmtDuration(discMonth.rawFree)],
+       ["Clock time used", fmtDuration(month.clockUsed) + " of " + fmtDuration(month.days*DAY_MINUTES)],
        ["Assigned (raw sum)", fmtDuration(month.assigned)], ["Parallel time", fmtDuration(month.parallel)],
        ["Blocks", String(month.blockCount)], ["Overcommitted days", String(month.overDays) + (month.overDays ? " ⚠️" : "")],
        ["Days covered", month.days + " (" + ms + " to " + me + ")"]],
-      month.overDays ? "bad" : "", month.free / (month.days * DAY_MINUTES) * 100) +
+      month.overDays ? "bad" : "", discMonth.minutes / (month.days * DAY_MINUTES) * 100) +
     metricCard("Unscheduled backlog", String(backlog.length) + (backlog.length === 1 ? " task" : " tasks"),
       [["Backlog time", fmtDuration(backlogMin)], ["Urgent on board", String(backlog.filter(t => t.priority === "urgent").length)],
        ["Important on board", String(backlog.filter(t => t.priority === "important").length)],
@@ -424,7 +622,9 @@ function renderBoard(){
     const color = c ? c.color : "#94a3b8";
     return '<div class="board-task' + (selectedTaskId === t.id ? " selected" : "") + '" draggable="true" data-task-id="' + t.id + '" style="border-left-color:' + color + '">' +
       '<div class="t">' + esc(t.title) + '<span class="pill ' + t.priority + '">' + PRIORITY_LABELS[t.priority] + '</span></div>' +
-      '<div class="m">' + fmtDuration(t.durationMinutes) + ' · ' + esc(c ? c.name : "No category") + ' · ' + RECURRENCE_LABELS[t.recurrence] + '</div>' +
+      '<div class="m">' + fmtDuration(t.durationMinutes) + ' · ' + esc(c ? c.name : "No category") + ' · ' + RECURRENCE_LABELS[t.recurrence] +
+      (normalizeFirmness(t.firmness) !== "flexible" ? ' · ' + FIRMNESS_LABELS[normalizeFirmness(t.firmness)] : '') +
+      (bufferLabel(t) ? ' · ' + esc(bufferLabel(t)) : '') + '</div>' +
       (t.notes ? '<div class="m">' + esc(t.notes) + '</div>' : "") +
       '<div class="actions"><button type="button" data-act="place" data-task-id="' + t.id + '">' + (selectedTaskId === t.id ? "✓ Selected — click a time slot" : "Tap to place") + '</button>' +
       '<button type="button" data-act="edit" data-task-id="' + t.id + '">Edit</button>' +
@@ -458,9 +658,11 @@ function blockHtml(b, opts){
   const top = (b.startMinutes / 60) * PX_PER_HOUR;
   const height = Math.max(20, (b.durationMinutes / 60) * PX_PER_HOUR);
   const spillNote = b.startMinutes + b.durationMinutes > DAY_MINUTES ? " · ends " + fmtClock(b.startMinutes + b.durationMinutes, true) : "";
-  return '<div class="block" data-block-id="' + b.id + '" style="top:' + top + 'px;height:' + height + 'px;background:' + color + '33;border-color:' + color + '" title="' + esc(b.title + " · " + fmtTimeRange(b)) + '">' +
+  const buf = bufferLabel(b);
+  const firm = normalizeFirmness(b.firmness) !== "flexible" ? FIRMNESS_LABELS[normalizeFirmness(b.firmness)] : "";
+  return '<div class="block" data-block-id="' + b.id + '" style="top:' + top + 'px;height:' + height + 'px;background:' + color + '33;border-color:' + color + '" title="' + esc(b.title + " · " + fmtTimeRange(b) + (firm ? " · " + firm : "") + (buf ? " · " + buf : "")) + '">' +
     '<div class="bt">' + esc(b.title) + '</div>' +
-    '<div class="bm">' + fmtClock(b.startMinutes) + '–' + fmtClock(b.startMinutes + b.durationMinutes, true) + ' · ' + fmtDuration(b.durationMinutes) + spillNote + '</div>' +
+    '<div class="bm">' + fmtClock(b.startMinutes) + '–' + fmtClock(b.startMinutes + b.durationMinutes, true) + ' · ' + fmtDuration(b.durationMinutes) + spillNote + (buf ? ' · ' + esc(buf) : '') + '</div>' +
     (opts.noResize ? "" : '<div class="resize" data-resize="' + b.id + '" title="Drag to resize (5 min snap)"></div>') +
     '</div>';
 }
@@ -552,9 +754,12 @@ function placeTask(taskId, date, startMinutes){
   const task = taskById(taskId); if (!task) return;
   const starts = occurrenceStarts(clampToHorizon(date), startMinutes, task.recurrence);
   let created = 0;
+  const firm = firmnessForTask(task);
+  const bufs = buffersForTask(task);
   for (const occ of starts){
     state.blocks.push({id:uid(), taskId:task.id, title:task.title, date:occ.date, startMinutes:occ.startMinutes,
-      durationMinutes:task.durationMinutes, categoryId:task.categoryId, priority:task.priority, notes:task.notes, origin:"task"});
+      durationMinutes:task.durationMinutes, categoryId:task.categoryId, priority:task.priority, notes:task.notes, origin:"task",
+      firmness:firm, bufferBeforeMinutes:bufs[0], bufferAfterMinutes:bufs[1]});
     created++;
   }
   selectedTaskId = null;
@@ -624,7 +829,7 @@ function categoryOptions(selectedId){
 }
 function openTaskModal(task, preset){
   const isNew = !task;
-  const t = task || {title:"", durationMinutes:60, categoryId:state.categories[0] ? state.categories[0].id : null, priority:"normal", notes:"", recurrence:"once"};
+  const t = task || {title:"", durationMinutes:60, categoryId:state.categories[0] ? state.categories[0].id : null, priority:"normal", notes:"", recurrence:"once", firmness:"flexible", bufferBeforeMinutes:0, bufferAfterMinutes:0};
   const p = preset || {};
   openModal('<h2>' + (isNew ? "New task" : "Edit task") + '</h2>' +
     '<p class="hint">A task with no blocks lives on the board. Scheduling it here creates its blocks — every occurrence up front through 31 Dec 2027 for a recurring task. Hourly is the exception: every hour on the first day only, from the start time to midnight.</p>' +
@@ -636,6 +841,9 @@ function openTaskModal(task, preset){
       Object.keys(PRIORITY_LABELS).map(k => '<option value="' + k + '"' + (t.priority === k ? " selected" : "") + '>' + PRIORITY_LABELS[k] + (k === "normal" ? " (no priority)" : "") + '</option>').join("") + '</select></div>' +
     '<div><label>Recurrence</label><select name="recurrence" style="width:100%">' +
       Object.keys(RECURRENCE_LABELS).map(k => '<option value="' + k + '"' + (t.recurrence === k ? " selected" : "") + '>' + RECURRENCE_LABELS[k] + '</option>').join("") + '</select></div></div>' +
+    '<div class="row2"><div><label>Firmness</label><select name="firmness" style="width:100%">' + firmnessOptions(t.firmness) + '</select></div>' +
+    '<div><label>Buffer preset</label><select name="bufferPreset" style="width:100%">' + bufferPresetOptions(bufferPresetFromMinutes(t.bufferBeforeMinutes, t.bufferAfterMinutes)) + '</select></div></div>' +
+    '<p class="hint">Non-Negotiable is the hard floor — protected time that a new idea must work around. Buffers (+15m before/after) count as protected time for the day but are not shown as separate blocks.</p>' +
     '<label>Notes</label><textarea name="notes" rows="2" style="width:100%">' + esc(t.notes) + '</textarea>' +
     '<label>Schedule now? (optional — leave blank to keep it on the board)</label>' +
     '<div class="row2"><div><label>Date</label><input name="date" type="date" min="2026-01-01" max="2027-12-31" value="' + esc(p.date || "") + '" style="width:100%"></div>' +
@@ -644,10 +852,17 @@ function openTaskModal(task, preset){
     (task ? '<button type="button" class="danger" id="delTaskBtn">Delete task</button>' : "") +
     '<button type="submit" class="primary">' + (isNew ? "Create task" : "Save task") + '</button></div></form>');
   $("#cancelBtn").onclick = closeModal;
+  // Issue #4: picking a category offers that category's firmness as the
+  // task default (e.g. Sleep → Non-Negotiable); the dropdown stays editable.
+  $("#taskForm [name=category]").addEventListener("change", ev => {
+    const c = catById(ev.target.value);
+    if (c) $("#taskForm [name=firmness]").value = normalizeFirmness(c.firmness);
+  });
   const delBtn = $("#delTaskBtn"); if (delBtn) delBtn.onclick = () => { deleteTask(task.id); closeModal(); };
   $("#taskForm").addEventListener("submit", ev => {
     ev.preventDefault();
     const f = new FormData(ev.target);
+    const bufs = bufferMinutesFromPreset(String(f.get("bufferPreset") || "none"));
     const vals = {
       title: String(f.get("title")).trim(),
       durationMinutes: Math.max(5, Math.min(2880, parseInt(f.get("duration"), 10) || 60)),
@@ -655,6 +870,9 @@ function openTaskModal(task, preset){
       priority: f.get("priority"),
       notes: String(f.get("notes") || ""),
       recurrence: f.get("recurrence"),
+      firmness: normalizeFirmness(f.get("firmness")),
+      bufferBeforeMinutes: bufs[0],
+      bufferAfterMinutes: bufs[1],
     };
     const date = String(f.get("date") || "");
     const startStr = String(f.get("start") || "");
@@ -663,15 +881,15 @@ function openTaskModal(task, preset){
       state.tasks.push(nt);
       if (date && startStr){
         const hm = startStr.split(":").map(Number);
-        for (const occ of occurrenceStarts(date, hm[0]*60+hm[1], nt.recurrence)) state.blocks.push({id:uid(), taskId:nt.id, title:nt.title, date:occ.date, startMinutes:occ.startMinutes, durationMinutes:nt.durationMinutes, categoryId:nt.categoryId, priority:nt.priority, notes:nt.notes, origin:"task"});
+        for (const occ of occurrenceStarts(date, hm[0]*60+hm[1], nt.recurrence)) state.blocks.push({id:uid(), taskId:nt.id, title:nt.title, date:occ.date, startMinutes:occ.startMinutes, durationMinutes:nt.durationMinutes, categoryId:nt.categoryId, priority:nt.priority, notes:nt.notes, origin:"task", firmness:firmnessForTask(nt), bufferBeforeMinutes:nt.bufferBeforeMinutes, bufferAfterMinutes:nt.bufferAfterMinutes});
       }
     } else {
       Object.assign(task, vals);
-      // Keep existing blocks in sync on title/category/priority/notes (times stay as placed).
-      for (const b of state.blocks) if (b.taskId === task.id){ b.title = task.title; b.categoryId = task.categoryId; b.priority = task.priority; b.notes = task.notes; }
+      // Keep existing blocks in sync on title/category/priority/notes/firmness/buffers (times stay as placed).
+      for (const b of state.blocks) if (b.taskId === task.id){ b.title = task.title; b.categoryId = task.categoryId; b.priority = task.priority; b.notes = task.notes; b.firmness = task.firmness; b.bufferBeforeMinutes = task.bufferBeforeMinutes; b.bufferAfterMinutes = task.bufferAfterMinutes; }
       if (date && startStr && taskBlockCount(task.id) === 0){
         const hm = startStr.split(":").map(Number);
-        for (const occ of occurrenceStarts(date, hm[0]*60+hm[1], task.recurrence)) state.blocks.push({id:uid(), taskId:task.id, title:task.title, date:occ.date, startMinutes:occ.startMinutes, durationMinutes:task.durationMinutes, categoryId:task.categoryId, priority:task.priority, notes:task.notes, origin:"task"});
+        for (const occ of occurrenceStarts(date, hm[0]*60+hm[1], task.recurrence)) state.blocks.push({id:uid(), taskId:task.id, title:task.title, date:occ.date, startMinutes:occ.startMinutes, durationMinutes:task.durationMinutes, categoryId:task.categoryId, priority:task.priority, notes:task.notes, origin:"task", firmness:firmnessForTask(task), bufferBeforeMinutes:task.bufferBeforeMinutes, bufferAfterMinutes:task.bufferAfterMinutes});
       }
     }
     saveState(); closeModal(); renderAll();
@@ -698,6 +916,9 @@ function openBlockModal(block, date, startMinutes){
       '<div class="row2"><div><label>Category</label><select name="category" style="width:100%">' + categoryOptions(b.categoryId) + '</select></div>' +
       '<div><label>Priority</label><select name="priority" style="width:100%">' +
         Object.keys(PRIORITY_LABELS).map(k => '<option value="' + k + '"' + (b.priority === k ? " selected" : "") + '>' + PRIORITY_LABELS[k] + '</option>').join("") + '</select></div></div>' +
+      '<div class="row2"><div><label>Firmness</label><select name="firmness" style="width:100%">' + firmnessOptions(b.firmness) + '</select></div>' +
+      '<div><label>Buffer preset</label><select name="bufferPreset" style="width:100%">' + bufferPresetOptions(bufferPresetFromMinutes(b.bufferBeforeMinutes, b.bufferAfterMinutes)) + '</select></div></div>' +
+      '<p class="hint">Buffers count as protected time for the day (' + esc(bufferLabel(b) || "none set") + ') but are not shown as separate blocks.</p>' +
       '<label>Notes</label><textarea name="notes" rows="2" style="width:100%">' + esc(b.notes || "") + '</textarea>' +
       '<div class="foot"><button type="button" id="cancelBtn">Cancel</button>' +
       '<button type="button" class="danger" id="delBlockBtn">Delete this block</button>' +
@@ -718,6 +939,9 @@ function openBlockModal(block, date, startMinutes){
       b.categoryId = f.get("category") || null;
       b.priority = f.get("priority");
       b.notes = String(f.get("notes") || "");
+      b.firmness = normalizeFirmness(f.get("firmness"));
+      const bufs = bufferMinutesFromPreset(String(f.get("bufferPreset") || "none"));
+      b.bufferBeforeMinutes = bufs[0]; b.bufferAfterMinutes = bufs[1];
       saveState(); closeModal(); renderAll();
     });
   } else {
@@ -730,14 +954,25 @@ function openBlockModal(block, date, startMinutes){
       '<div class="row2"><div><label>Priority</label><select name="priority" style="width:100%">' +
         Object.keys(PRIORITY_LABELS).map(k => '<option value="' + k + '">' + PRIORITY_LABELS[k] + '</option>').join("") + '</select></div>' +
       '<div><label>Notes</label><input name="notes" style="width:100%"></div></div>' +
+      '<div class="row2"><div><label>Firmness</label><select name="firmness" style="width:100%">' + firmnessOptions(null) + '</select></div>' +
+      '<div><label>Buffer preset</label><select name="bufferPreset" style="width:100%">' + bufferPresetOptions("none") + '</select></div></div>' +
+      '<p class="hint">Changing the category sets firmness to that category’s firmness — you can override it here. Buffers count as protected time for the day but are not shown as separate blocks.</p>' +
       '<div class="foot"><button type="button" id="cancelBtn">Cancel</button><button type="submit" class="primary">Add block</button></div></form>');
     $("#cancelBtn").onclick = closeModal;
+    // Issue #4: a quick-add block inherits its category's firmness when the
+    // category changes (the user can still override the dropdown after).
+    $("#blockForm [name=category]").addEventListener("change", ev => {
+      const c = catById(ev.target.value);
+      if (c) $("#blockForm [name=firmness]").value = normalizeFirmness(c.firmness);
+    });
     $("#blockForm").addEventListener("submit", ev => {
       ev.preventDefault();
       const f = new FormData(ev.target);
+      const bufs = bufferMinutesFromPreset(String(f.get("bufferPreset") || "none"));
       state.blocks.push({id:uid(), taskId:null, title:String(f.get("title")).trim() || "Block", date,
         startMinutes:snap5(startMinutes), durationMinutes:Math.max(5, parseInt(f.get("duration"), 10) || 60),
-        categoryId:f.get("category") || null, priority:f.get("priority"), notes:String(f.get("notes") || ""), origin:"adhoc"});
+        categoryId:f.get("category") || null, priority:f.get("priority"), notes:String(f.get("notes") || ""), origin:"adhoc",
+        firmness:normalizeFirmness(f.get("firmness")), bufferBeforeMinutes:bufs[0], bufferAfterMinutes:bufs[1]});
       saveState(); closeModal(); renderAll();
     });
   }
@@ -751,10 +986,12 @@ function deleteBlock(id){
 function openTemplateModal(){
   const items = state.template.slice().sort((a,b) => a.startMinutes - b.startMinutes);
   openModal('<div class="modal wide"><h2>Daily routine template</h2>' +
-    '<p class="hint">These blocks auto-fill a day when you apply the template to a date range. Edit the template, then apply it — existing blocks with the same title, date and start time are not duplicated. Sleep starting at 23:00 runs overnight; its 00:00–07:00 portion counts on the next day.</p>' +
+    '<p class="hint">These blocks auto-fill a day when you apply the template to a date range. Edit the template, then apply it — existing blocks with the same title, date and start time are not duplicated. Sleep starting at 23:00 runs overnight; its 00:00–07:00 portion counts on the next day. Firmness and buffers on a template item are carried onto the blocks it creates.</p>' +
     '<div id="tplList">' + items.map(it => {
       const c = catById(it.categoryId);
       return '<div class="tpl-item" data-id="' + it.id + '"><b>' + esc(it.title) + '</b><span class="t">' + fmtClock(it.startMinutes) + ' · ' + fmtDuration(it.durationMinutes) + ' · ' + esc(c ? c.name : "—") + '</span>' +
+        '<select data-tpl-firm="' + it.id + '" title="Firmness" style="padding:3px 5px;font-size:12px">' + firmnessOptions(it.firmness) + '</select>' +
+        '<select data-tpl-buf="' + it.id + '" title="Buffer preset" style="padding:3px 5px;font-size:12px">' + bufferPresetOptions(bufferPresetFromMinutes(it.bufferBeforeMinutes, it.bufferAfterMinutes)) + '</select>' +
         '<button type="button" data-tpl-edit="' + it.id + '">Edit</button><button type="button" data-tpl-del="' + it.id + '">Remove</button></div>';
     }).join("") + '</div>' +
     '<div class="row3"><div><label>New item title</label><input id="tplTitle" placeholder="e.g. Wind down"></div>' +
@@ -762,11 +999,15 @@ function openTemplateModal(){
     '<div><label>Duration (min)</label><input id="tplDur" type="number" min="5" max="1440" step="5" value="30"></div></div>' +
     '<div class="row2"><div><label>Category</label><select id="tplCat" style="width:100%">' + categoryOptions(null) + '</select></div>' +
     '<div><label>&nbsp;</label><button type="button" id="tplAdd" style="width:100%">+ Add to template</button></div></div>' +
+    '<div class="row2"><div><label>Firmness (new item)</label><select id="tplFirm" style="width:100%">' + firmnessOptions(null) + '</select></div>' +
+    '<div><label>Buffer preset (new item)</label><select id="tplBuf" style="width:100%">' + bufferPresetOptions("none") + '</select></div></div>' +
     '<hr style="border:0;border-top:1px solid var(--border);margin:14px 0">' +
     '<h2 style="font-size:15px">Apply template to a range of days</h2>' +
     '<div class="row3"><div><label>From</label><input id="tplFrom" type="date" min="2026-01-01" max="2027-12-31" value="' + anchor + '" style="width:100%"></div>' +
     '<div><label>To</label><input id="tplTo" type="date" min="2026-01-01" max="2027-12-31" value="' + anchor + '" style="width:100%"></div>' +
     '<div><label>&nbsp;</label><button type="button" id="tplApply" class="primary" style="width:100%">Apply to range</button></div></div>' +
+    '<div style="margin-top:10px"><button type="button" id="tplBaseline" class="primary" style="width:100%">Apply Baseline Week</button>' +
+    '<p class="hint">Baseline Week applies this same routine template to the whole Monday–Sunday week containing the From date above (or the current anchor date if From is empty), in one click. Blocks already there are not duplicated.</p></div>' +
     '<p class="hint" id="tplMsg"></p>' +
     '<div class="foot"><button type="button" id="cancelBtn">Close</button></div></div>');
   // The modal wrapper is .modal; widen it.
@@ -788,34 +1029,62 @@ function openTemplateModal(){
   $("#tplAdd").onclick = () => {
     const title = $("#tplTitle").value.trim(); if (!title){ alert("Give the template item a title."); return; }
     const sv = $("#tplStart").value || "21:00"; const hm = sv.split(":").map(Number);
-    state.template.push({id:uid(), title, startMinutes:hm[0]*60+hm[1], durationMinutes:Math.max(5, parseInt($("#tplDur").value, 10) || 30), categoryId:$("#tplCat").value || null, priority:"normal", notes:""});
+    const tplBufs = bufferMinutesFromPreset($("#tplBuf").value || "none");
+    state.template.push({id:uid(), title, startMinutes:hm[0]*60+hm[1], durationMinutes:Math.max(5, parseInt($("#tplDur").value, 10) || 30), categoryId:$("#tplCat").value || null, priority:"normal", notes:"", firmness:normalizeFirmness($("#tplFirm").value), bufferBeforeMinutes:tplBufs[0], bufferAfterMinutes:tplBufs[1]});
     saveState(); openTemplateModal(); renderAll();
   };
-  $("#tplApply").onclick = () => {
-    const from = clampToHorizon($("#tplFrom").value || anchor);
-    const to = clampToHorizon($("#tplTo").value || from);
-    if (to < from){ $("#tplMsg").textContent = "“To” must be on or after “From”."; return; }
+  // Issue #4: shared by "Apply to range" and "Apply Baseline Week". Reuses the
+  // existing duplicate check (same title + date + start + origin template).
+  // Template items carry their firmness/buffers onto the blocks they create.
+  function applyTemplateToRange(from, to){
     let added = 0, skipped = 0;
     for (let d = from; d <= to; d = addDays(d, 1)){
       for (const item of state.template){
         const exists = state.blocks.some(b => b.date === d && b.title === item.title && b.startMinutes === item.startMinutes && b.origin === "template");
         if (exists){ skipped++; continue; }
-        state.blocks.push({id:uid(), taskId:null, title:item.title, date:d, startMinutes:item.startMinutes, durationMinutes:item.durationMinutes, categoryId:item.categoryId, priority:item.priority, notes:item.notes, origin:"template"});
+        state.blocks.push({id:uid(), taskId:null, title:item.title, date:d, startMinutes:item.startMinutes, durationMinutes:item.durationMinutes, categoryId:item.categoryId, priority:item.priority, notes:item.notes, origin:"template", firmness:normalizeFirmness(item.firmness), bufferBeforeMinutes:normalizeBufferMinutes(item.bufferBeforeMinutes), bufferAfterMinutes:normalizeBufferMinutes(item.bufferAfterMinutes)});
         added++;
       }
     }
+    return {added, skipped};
+  }
+  $$("[data-tpl-firm]").forEach(sel => sel.addEventListener("change", () => {
+    const it = state.template.find(x => x.id === sel.dataset.tplFirm); if (!it) return;
+    it.firmness = normalizeFirmness(sel.value); saveState();
+  }));
+  $$("[data-tpl-buf]").forEach(sel => sel.addEventListener("change", () => {
+    const it = state.template.find(x => x.id === sel.dataset.tplBuf); if (!it) return;
+    const bufs = bufferMinutesFromPreset(sel.value); it.bufferBeforeMinutes = bufs[0]; it.bufferAfterMinutes = bufs[1]; saveState();
+  }));
+  $("#tplApply").onclick = () => {
+    const from = clampToHorizon($("#tplFrom").value || anchor);
+    const to = clampToHorizon($("#tplTo").value || from);
+    if (to < from){ $("#tplMsg").textContent = "“To” must be on or after “From”."; return; }
+    const r = applyTemplateToRange(from, to);
     saveState(); renderAll();
-    $("#tplMsg").textContent = "Applied: " + added + " block(s) added for " + from + " to " + to + (skipped ? " (" + skipped + " already there, skipped)." : ".");
+    $("#tplMsg").textContent = "Applied: " + r.added + " block(s) added for " + from + " to " + to + (r.skipped ? " (" + r.skipped + " already there, skipped)." : ".");
+  };
+  $("#tplBaseline").onclick = () => {
+    // Baseline Week = the Monday–Sunday week containing the From date
+    // (the anchor date when From is empty). One click, no duplicates.
+    const from = clampToHorizon($("#tplFrom").value || anchor);
+    const ws = weekStart(from), we = addDays(ws, 6);
+    const r = applyTemplateToRange(ws, we);
+    saveState(); renderAll();
+    $("#tplMsg").textContent = "Baseline Week applied: " + r.added + " block(s) added for the week " + ws + " (Mon) to " + we + " (Sun)" + (r.skipped ? " (" + r.skipped + " already there, skipped)." : ".");
   };
 }
 function openCategoriesModal(){
   openModal('<h2>Categories</h2><p class="hint">Preset categories from v1, plus any you add. Deleting a category keeps its tasks and blocks — they just lose the category.</p>' +
     '<div id="catList">' + state.categories.map(c =>
       '<div class="cat-row"><span class="dot" style="background:' + c.color + '"></span><span>' + esc(c.name) + '</span>' +
+      '<select data-cat-firm="' + c.id + '" title="Firmness" style="padding:3px 5px;font-size:12px">' + firmnessOptions(c.firmness) + '</select>' +
       '<button type="button" data-cat-edit="' + c.id + '">Rename</button><button type="button" data-cat-del="' + c.id + '">Delete</button></div>').join("") + '</div>' +
+    '<p class="hint">Firmness is the default for new tasks/blocks in that category (e.g. Sleep → Non-Negotiable). Changing it here does not rewrite existing tasks or blocks.</p>' +
     '<div class="row3"><div><label>New category</label><input id="catName" placeholder="e.g. Family"></div>' +
     '<div><label>Colour</label><input id="catColor" type="color" value="#0ea5e9" style="width:100%;height:34px;padding:2px"></div>' +
-    '<div><label>&nbsp;</label><button type="button" id="catAdd" class="primary" style="width:100%">Add category</button></div></div>' +
+    '<div><label>Firmness</label><select id="catFirm" style="width:100%">' + firmnessOptions(null) + '</select></div></div>' +
+    '<div><button type="button" id="catAdd" class="primary" style="width:100%">Add category</button></div>' +
     '<div class="foot"><button type="button" id="cancelBtn">Close</button></div>');
   $("#cancelBtn").onclick = closeModal;
   $$("[data-cat-del]").forEach(btn => btn.onclick = () => {
@@ -832,9 +1101,13 @@ function openCategoriesModal(){
     const name = prompt("Category name", c.name); if (name === null || !name.trim()) return;
     c.name = name.trim(); saveState(); openCategoriesModal(); renderAll();
   });
+  $$("[data-cat-firm]").forEach(sel => sel.addEventListener("change", () => {
+    const c = catById(sel.dataset.catFirm); if (!c) return;
+    c.firmness = normalizeFirmness(sel.value); saveState();
+  }));
   $("#catAdd").onclick = () => {
     const name = $("#catName").value.trim(); if (!name){ alert("Give the category a name."); return; }
-    state.categories.push({id:uid(), name, color:$("#catColor").value || "#0ea5e9"});
+    state.categories.push({id:uid(), name, color:$("#catColor").value || "#0ea5e9", firmness:normalizeFirmness($("#catFirm").value), bufferBeforeMinutes:0, bufferAfterMinutes:0});
     saveState(); openCategoriesModal(); renderAll();
   };
 }
@@ -862,7 +1135,7 @@ $("#importFile").addEventListener("change", ev => {
     try {
       const parsed = JSON.parse(reader.result);
       if (!parsed || !Array.isArray(parsed.blocks) || !Array.isArray(parsed.tasks)) throw new Error("bad file");
-      state = parsed; saveState(); renderAll(); alert("Imported " + parsed.blocks.length + " blocks and " + parsed.tasks.length + " tasks.");
+      state = migrateState(parsed); ensureSettings(); saveState(); renderAll(); alert("Imported " + parsed.blocks.length + " blocks and " + parsed.tasks.length + " tasks.");
     } catch(e){ alert("That file could not be imported — it is not a time-blocking export."); }
   };
   reader.readAsText(file); ev.target.value = "";
