@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time Blocking — Day, Week &amp; Month Planner</title>
+<style>
+  :root{--bg:#f6f7fb;--surface:#fff;--ink:#1c2333;--dim:#5b6478;--border:#e2e6ef;--accent:#4f46e5;--accent-soft:#eef2ff;--red:#dc2626;--red-soft:#fef2f2;--amber:#b45309;--amber-soft:#fffbeb;--green:#15803d;--radius:12px}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
+  header{background:#111827;color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between}
+  header h1{font-size:19px;margin:0}
+  header p{margin:0;color:#cbd5e1;font-size:12.5px;max-width:640px}
+  .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 48px}
+  .notice{background:var(--amber-soft);border:1px solid #fde68a;color:#78350f;border-radius:var(--radius);padding:10px 14px;margin:0 0 14px;font-size:13px}
+  .notice b{color:#92400e}
+  /* ---- metric cards ---- */
+  .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:14px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px}
+  .card h2{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:0 0 4px}
+  .card .big{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+  .card .sub{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .card .row{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);padding-top:3px}
+  .card .row b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .card.bad{border-color:#fca5a5;background:var(--red-soft)}
+  .card.bad .big{color:var(--red)}
+  .card.warn{border-color:#fcd34d;background:var(--amber-soft)}
+  .flag{display:inline-block;background:var(--red);color:#fff;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;margin-left:6px;vertical-align:middle}
+  /* ---- toolbar ---- */
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+  .toolbar .spacer{flex:1}
+  button{cursor:pointer;border:1px solid var(--border);background:#fff;color:var(--ink);border-radius:8px;padding:7px 12px;font-size:13px}
+  button:hover{border-color:#c7cde0;background:#f8fafc}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{background:#4338ca}
+  button.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+  button.danger{color:var(--red);border-color:#fecaca}
+  input,select,textarea{font:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--ink)}
+  input[type=date]{padding:6px 8px}
+  label{font-size:12px;color:var(--dim);display:block;margin:10px 0 3px}
+  label:first-child{margin-top:0}
+  /* ---- layout ---- */
+  .layout{display:grid;grid-template-columns:300px 1fr;gap:14px;align-items:start}
+  @media (max-width:900px){.layout{grid-template-columns:1fr}}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px}
+  .panel h2{font-size:14px;margin:0 0 4px}
+  .panel .hint{font-size:12px;color:var(--dim);margin:0 0 10px}
+  .board-task{border:1px solid var(--border);border-left:5px solid #94a3b8;border-radius:8px;padding:8px 10px;margin-bottom:8px;cursor:grab;background:#fff}
+  .board-task:hover{border-color:#c7cde0}
+  .board-task.selected{outline:2px solid var(--accent);outline-offset:1px;background:var(--accent-soft)}
+  .board-task .t{font-weight:600}
+  .board-task .m{font-size:12px;color:var(--dim)}
+  .board-task .actions{margin-top:6px;display:flex;gap:6px}
+  .board-task .actions button{padding:3px 8px;font-size:12px}
+  .pill{display:inline-block;border-radius:999px;padding:0 7px;font-size:11px;font-weight:600;margin-left:4px}
+  .pill.urgent{background:#fee2e2;color:#991b1b}
+  .pill.important{background:#ffedd5;color:#9a3412}
+  .pill.normal{background:#e2e8f0;color:#334155}
+  .pill.avoid{background:#f1f5f9;color:#64748b;text-decoration:line-through}
+  .empty{color:var(--dim);font-size:13px;padding:8px 0}
+  /* ---- calendar ---- */
+  .cal-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+  .cal-head h2{font-size:16px;margin:0}
+  .cal-head .sub{font-size:12px;color:var(--dim)}
+  .over-banner{background:var(--red-soft);border:1px solid #fca5a5;color:#991b1b;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-weight:600;font-size:13px}
+  .timeline{position:relative;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#fff;user-select:none}
+  .timeline-scroll{max-height:640px;overflow-y:auto}
+  .hour{height:48px;border-bottom:1px solid #eef1f6;position:relative}
+  .hour:last-child{border-bottom:0}
+  .hour-label{position:absolute;left:6px;top:2px;font-size:10.5px;color:#94a3b8;z-index:1}
+  .hour .half{position:absolute;left:0;right:0;top:24px;border-top:1px dashed #f1f5f9}
+  .block{position:absolute;left:52px;right:8px;border-radius:8px;padding:3px 8px;font-size:12px;overflow:hidden;cursor:grab;border:1px solid rgba(0,0,0,.12);color:#111827;z-index:2;touch-action:none}
+  .block .bt{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .block .bm{font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .block .resize{position:absolute;left:0;right:0;bottom:0;height:8px;cursor:ns-resize}
+  .block.dragging{opacity:.75;cursor:grabbing;z-index:5}
+  .block.spill{border-style:dashed}
+  .week-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+  .week-col{border:1px solid var(--border);border-radius:10px;background:#fff;overflow:hidden}
+  .week-col h3{font-size:12px;margin:0;padding:8px;border-bottom:1px solid var(--border);background:#f8fafc;text-align:center}
+  .week-col h3 .free{display:block;font-weight:400;color:var(--dim);font-size:11px}
+  .week-col.over h3{background:var(--red-soft);color:#991b1b}
+  .week-col .timeline-scroll{max-height:480px}
+  .week-col .block{left:4px;right:4px}
+  .week-col .hour-label{display:none}
+  .month-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .month-cell{border:1px solid var(--border);border-radius:10px;background:#fff;padding:8px;min-height:92px;cursor:pointer;text-align:left;font:inherit}
+  .month-cell:hover{border-color:var(--accent)}
+  .month-cell.today{outline:2px solid var(--accent)}
+  .month-cell.over{border-color:#fca5a5;background:var(--red-soft)}
+  .month-cell .d{font-weight:700}
+  .month-cell .f{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .month-cell.over .f{color:var(--red);font-weight:700}
+  .month-cell .n{font-size:11px;color:var(--dim)}
+  .month-dow{font-size:11px;text-transform:uppercase;color:var(--dim);text-align:center;padding:4px}
+  /* ---- modal ---- */
+  .overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;z-index:50;overflow-y:auto}
+  .modal{background:#fff;border-radius:14px;padding:18px 20px;width:100%;max-width:520px}
+  .modal.wide{max-width:640px}
+  .modal h2{margin:0 0 6px;font-size:17px}
+  .modal .hint{font-size:12.5px;color:var(--dim);margin:0 0 8px}
+  .modal .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .modal .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .modal .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+  .tpl-item{display:flex;gap:8px;align-items:center;border:1px solid var(--border);border-radius:8px;padding:7px 9px;margin-bottom:6px;font-size:13px}
+  .tpl-item b{flex:1}
+  .tpl-item .t{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .tpl-item button{padding:3px 8px;font-size:12px}
+  .cat-row{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+  .cat-row .dot{width:14px;height:14px;border-radius:50%;flex:none}
+  .cat-row span{flex:1}
+  footer{color:var(--dim);font-size:12px;margin-top:20px}
+  .kbd-hint{font-size:12px;color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>⏱️ Time Blocking — Day, Week &amp; Month Planner</h1>
+    <p>Everything is a time block — sleep, getting ready, travel, meals, work. Parallel blocks share the clock time. Overcommitted days are flagged, never blocked.</p>
+  </div>
+  <p>Calendar range: 1 Jan 2026 – 31 Dec 2027 · Drag snaps to 5 minutes</p>
+</header>
+
+<div class="wrap">
+  <p class="notice"><b>Your data lives in this browser only</b> (localStorage). It does not sync across devices or browsers — unlike the Muse-hosted version. Use Export / Import below to move it.</p>
+
+  <section class="metrics" id="metrics" aria-label="Free time metrics"></section>
+
+  <div class="toolbar">
+    <button id="prevBtn" type="button">‹ Prev</button>
+    <button id="todayBtn" type="button">Today</button>
+    <button id="nextBtn" type="button">Next ›</button>
+    <input type="date" id="dateInput" min="2026-01-01" max="2027-12-31" aria-label="Go to date">
+    <span class="kbd-hint" id="viewLabel"></span>
+    <span class="spacer"></span>
+    <button type="button" data-view="day" class="view-btn active">Day</button>
+    <button type="button" data-view="week" class="view-btn">Week</button>
+    <button type="button" data-view="month" class="view-btn">Month</button>
+    <button type="button" id="newTaskBtn" class="primary">+ New task</button>
+    <button type="button" id="templateBtn">Routine template</button>
+    <button type="button" id="catsBtn">Categories</button>
+  </div>
+
+  <div class="layout">
+    <aside class="panel" aria-label="Unscheduled tasks board">
+      <h2>📌 Board — unscheduled tasks</h2>
+      <p class="hint">Drag a task onto the calendar, or click a task to select it and then click a time slot to place it (tap-to-place). A task leaves the board once it has at least one block; deleting all its blocks returns it here.</p>
+      <div id="board"></div>
+      <hr style="border:0;border-top:1px solid var(--border);margin:14px 0">
+      <h2 style="font-size:13px">Data</h2>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" id="exportBtn">Export JSON</button>
+        <button type="button" id="importBtn">Import JSON</button>
+        <input type="file" id="importFile" accept="application/json" hidden>
+        <button type="button" id="resetBtn" class="danger">Reset to starter data</button>
+      </div>
+      <p class="hint" style="margin-top:10px">Recurring tasks create <b>all</b> their occurrences up front, through 31 Dec 2027, when they are first scheduled.</p>
+    </aside>
+
+    <section class="panel" aria-label="Calendar">
+      <div class="cal-head"><h2 id="calTitle"></h2><span class="sub" id="calSub"></span></div>
+      <div id="overBanner"></div>
+      <div id="calendar"></div>
+    </section>
+  </div>
+
+  <footer>
+    Free time = unallocated clock time (24h − clock time covered by blocks). Parallel blocks count the shared clock time once;
+    “assigned” is the raw sum of block minutes, so assigned − clock used = parallel time. A day is overcommitted when assigned &gt; 24h.
+    Overnight blocks are split at midnight for day counts (e.g. sleep 23:00–07:00 counts 1h on the first day and 7h on the next).
+    The month card covers only the days of that month (for December: 1–31 Dec).
+  </footer>
+</div>
+
+<div id="modalRoot"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   Time Blocking planner — single file, no dependencies, localStorage only.
+   Dates are local 'YYYY-MM-DD' keys; times are minutes from midnight.
+   A block may run past midnight (start + duration > 1440); day stats
+   split it at midnight, exactly as the Muse v1 does (see statsForDay).
+   ===================================================================== */
+const DAY_MINUTES = 1440;
+const HORIZON_START = "2026-01-01";
+const HORIZON_END = "2027-12-31";
+const STORE_KEY = "timeblocking.v1";
+const PX_PER_HOUR = 48; // timeline scale: 48px per hour
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const pad = n => String(n).padStart(2, "0");
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---------- date helpers ---------- */
+function parseKey(key){ const p = key.split("-").map(Number); return new Date(p[0], p[1]-1, p[2]); }
+function toKey(d){ return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
+function addDays(key, n){ const d = parseKey(key); d.setDate(d.getDate()+n); return toKey(d); }
+function clampToHorizon(key){ return key < HORIZON_START ? HORIZON_START : key > HORIZON_END ? HORIZON_END : key; }
+function daysInMonth(y, m){ return new Date(y, m, 0).getDate(); } // m is 1-based
+function weekStart(key){ const d = parseKey(key); const dow = (d.getDay()+6)%7; return addDays(key, -dow); }
+function monthStart(key){ return key.slice(0,7) + "-01"; }
+function monthEnd(key){ const y = +key.slice(0,4), m = +key.slice(5,7); return key.slice(0,7) + "-" + pad(daysInMonth(y, m)); }
+function fmtDuration(min){
+  const sign = min < 0 ? "−" : ""; const abs = Math.abs(Math.round(min));
+  const h = Math.floor(abs/60), m = abs%60;
+  if (h === 0) return sign + m + "m";
+  if (m === 0) return sign + h + "h";
+  return sign + h + "h " + m + "m";
+}
+function fmtClock(min, markNextDay){
+  const wrapped = ((min % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
+  const base = pad(Math.floor(wrapped/60)) + ":" + pad(wrapped%60);
+  return markNextDay && min >= DAY_MINUTES ? base + " +1d" : base;
+}
+function fmtDayTitle(key){ return parseKey(key).toLocaleDateString(undefined, {weekday:"long", day:"numeric", month:"long", year:"numeric"}); }
+function fmtDayShort(key){ return parseKey(key).toLocaleDateString(undefined, {weekday:"short", day:"numeric", month:"short"}); }
+function fmtMonthTitle(key){ return parseKey(key).toLocaleDateString(undefined, {month:"long", year:"numeric"}); }
+function snap5(min){ return Math.max(0, Math.round(min/5)*5); }
+const PRIORITY_LABELS = {urgent:"Urgent", important:"Important", normal:"Normal", avoid:"Avoid"};
+const RECURRENCE_LABELS = {once:"One-off", daily:"Daily", weekly:"Weekly", fortnightly:"Fortnightly", monthly:"Monthly"};
+
+/* ---------- day / range stats (union of intervals; assigned = raw sum) ---------- */
+function dayIntervals(blocks, date){
+  const prev = addDays(date, -1); const out = [];
+  for (const b of blocks){
+    if (b.date === date){
+      const s = Math.max(0, b.startMinutes), e = Math.min(DAY_MINUTES, b.startMinutes + b.durationMinutes);
+      if (e > s) out.push([s, e]);
+    } else if (b.date === prev){
+      const spill = b.startMinutes + b.durationMinutes - DAY_MINUTES;
+      if (spill > 0) out.push([0, Math.min(DAY_MINUTES, spill)]);
+    }
+  }
+  return out;
+}
+function statsForDay(blocks, date){
+  const intervals = dayIntervals(blocks, date);
+  const assigned = intervals.reduce((sum, iv) => sum + (iv[1]-iv[0]), 0);
+  const sorted = intervals.slice().sort((a,b) => a[0]-b[0]);
+  let clockUsed = 0, curS = -1, curE = -1;
+  for (const iv of sorted){
+    if (iv[0] > curE){ if (curE >= 0) clockUsed += curE - curS; curS = iv[0]; curE = iv[1]; }
+    else if (iv[1] > curE) curE = iv[1];
+  }
+  if (curE >= 0) clockUsed += curE - curS;
+  const blockCount = blocks.filter(b => b.date === date || (b.date === addDays(date,-1) && b.startMinutes + b.durationMinutes > DAY_MINUTES)).length;
+  return {clockUsed, assigned, parallel: assigned - clockUsed, free: DAY_MINUTES - clockUsed, overcommitted: assigned > DAY_MINUTES, blockCount};
+}
+function statsForRange(blocks, from, to){
+  let clockUsed=0, assigned=0, blockCount=0, overDays=0, days=0;
+  for (let d = from; d <= to; d = addDays(d, 1)){
+    const s = statsForDay(blocks, d);
+    clockUsed += s.clockUsed; assigned += s.assigned; blockCount += s.blockCount;
+    if (s.overcommitted) overDays++;
+    days++;
+  }
+  return {clockUsed, assigned, parallel: assigned - clockUsed, free: days*DAY_MINUTES - clockUsed, overcommitted: overDays>0, blockCount, days, overDays};
+}
+function occurrenceDates(anchor, recurrence){
+  const out = [];
+  if (recurrence === "once") return [anchor];
+  if (recurrence === "daily" || recurrence === "weekly" || recurrence === "fortnightly"){
+    const step = recurrence === "daily" ? 1 : recurrence === "weekly" ? 7 : 14;
+    for (let d = anchor; d <= HORIZON_END; d = addDays(d, step)) out.push(d);
+    return out;
+  }
+  const a = parseKey(anchor); let y = a.getFullYear(), m = a.getMonth()+1;
+  for (;;){
+    const day = Math.min(a.getDate(), daysInMonth(y, m));
+    const key = y + "-" + pad(m) + "-" + pad(day);
+    if (key > HORIZON_END) break;
+    if (key >= anchor) out.push(key);
+    m++; if (m > 12){ m = 1; y++; }
+  }
+  return out;
+}
+
+/* ---------- seed data (matches Muse v1) ---------- */
+function seedState(){
+  const cats = [
+    {id:"c-sleep",    name:"Sleep",         color:"#6366f1"},
+    {id:"c-work",     name:"Work",          color:"#0ea5e9"},
+    {id:"c-meals",    name:"Meals",         color:"#f59e0b"},
+    {id:"c-travel",   name:"Travel",        color:"#14b8a6"},
+    {id:"c-ready",    name:"Getting ready", color:"#ec4899"},
+    {id:"c-exercise", name:"Exercise",      color:"#22c55e"},
+    {id:"c-personal", name:"Personal",      color:"#a855f7"},
+  ];
+  const cat = name => cats.find(c => c.name === name).id;
+  const template = [
+    {id:"t-sleep",   title:"Sleep",          startMinutes:23*60,     durationMinutes:8*60, categoryId:cat("Sleep"),         priority:"normal", notes:""},
+    {id:"t-ready",   title:"Get ready",      startMinutes:7*60,      durationMinutes:45,   categoryId:cat("Getting ready"), priority:"normal", notes:""},
+    {id:"t-break",   title:"Breakfast",      startMinutes:7*60+45,   durationMinutes:30,   categoryId:cat("Meals"),         priority:"normal", notes:""},
+    {id:"t-travel",  title:"Travel to work", startMinutes:8*60+15,   durationMinutes:45,   categoryId:cat("Travel"),        priority:"normal", notes:""},
+    {id:"t-lunch",   title:"Lunch",          startMinutes:13*60,     durationMinutes:45,   categoryId:cat("Meals"),         priority:"normal", notes:""},
+    {id:"t-dinner",  title:"Dinner",         startMinutes:19*60+30,  durationMinutes:45,   categoryId:cat("Meals"),         priority:"normal", notes:""},
+  ];
+  const tasks = [
+    {id:"task-gym",    title:"Gym",              durationMinutes:45, categoryId:cat("Exercise"), priority:"normal",    notes:"Weekly session.", recurrence:"weekly"},
+    {id:"task-dublin", title:"Plan Dublin trip", durationMinutes:60, categoryId:cat("Personal"), priority:"important", notes:"22–31 Dec 2026, two people. Flights + packing list.", recurrence:"once"},
+    {id:"task-review", title:"Weekly review",    durationMinutes:30, categoryId:cat("Work"),     priority:"normal",    notes:"Look at next week's blocks and free time.", recurrence:"once"},
+    {id:"task-read",   title:"Read a book",      durationMinutes:30, categoryId:cat("Personal"), priority:"normal",    notes:"", recurrence:"once"},
+  ];
+  const blocks = [];
+  // Routine template applied 10–16 Dec 2026 (starter range from v1).
+  for (let d = "2026-12-10"; d <= "2026-12-16"; d = addDays(d, 1)){
+    for (const item of template){
+      blocks.push({id:uid(), taskId:null, title:item.title, date:d, startMinutes:item.startMinutes,
+        durationMinutes:item.durationMinutes, categoryId:item.categoryId, priority:item.priority, notes:item.notes, origin:"template"});
+    }
+  }
+  // Gym: weekly 45 min, Mondays at 18:00 from Mon 14 Dec 2026, all occurrences up front through 31 Dec 2027.
+  for (const d of occurrenceDates("2026-12-14", "weekly")){
+    blocks.push({id:uid(), taskId:"task-gym", title:"Gym", date:d, startMinutes:18*60,
+      durationMinutes:45, categoryId:cat("Exercise"), priority:"normal", notes:"Weekly session.", origin:"task"});
+  }
+  return {categories:cats, tasks, blocks, template};
+}
+
+/* ---------- state ---------- */
+let state;
+function loadState(){
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw){ const parsed = JSON.parse(raw); if (parsed && Array.isArray(parsed.blocks)) return parsed; }
+  } catch(e){ /* corrupted storage: fall through to seed */ }
+  const s = seedState(); saveState(s); return s;
+}
+function saveState(s){ state = s || state; try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e){} }
+state = loadState();
+
+let anchor = clampToHorizon(toKey(new Date())); // anchor date for the current view
+let view = "day";
+let selectedTaskId = null; // tap-to-place selection on the board
+let dragState = null;      // pointer drag of a placed block
+
+const catById = id => state.categories.find(c => c.id === id);
+const taskById = id => state.tasks.find(t => t.id === id);
+const blockById = id => state.blocks.find(b => b.id === id);
+function taskBlockCount(taskId){ return state.blocks.filter(b => b.taskId === taskId).length; }
+function unscheduledTasks(){ return state.tasks.filter(t => taskBlockCount(t.id) === 0); }
+function blocksForDay(date){ return state.blocks.filter(b => b.date === date); }
+function fmtTimeRange(b){
+  const end = b.startMinutes + b.durationMinutes;
+  return fmtClock(b.startMinutes) + "–" + fmtClock(end, true) + (end > DAY_MINUTES ? " (overnight)" : "");
+}
+
+/* ---------- metrics ---------- */
+function metricCard(label, big, rows, tone){
+  return '<div class="card' + (tone === "bad" ? " bad" : tone === "warn" ? " warn" : "") + '"><h2>' + esc(label) + '</h2>' +
+    '<div class="big">' + big + '</div>' +
+    rows.map(r => '<div class="row"><span>' + esc(r[0]) + '</span><b>' + r[1] + '</b></div>').join("") + '</div>';
+}
+function renderMetrics(){
+  const day = statsForDay(state.blocks, anchor);
+  const ws = weekStart(anchor), we = addDays(ws, 6);
+  const week = statsForRange(state.blocks, ws, we);
+  const ms = monthStart(anchor), me = monthEnd(anchor);
+  const month = statsForRange(state.blocks, ms, me);
+  const backlog = unscheduledTasks();
+  const backlogMin = backlog.reduce((s,t) => s + t.durationMinutes, 0);
+  const monthLabel = "Free this month · " + fmtMonthTitle(anchor) + " (" + ms.slice(8) + "–" + me.slice(8) + " " + parseKey(ms).toLocaleDateString(undefined,{month:"short"}) + " only)";
+  $("#metrics").innerHTML =
+    metricCard("Free today · " + fmtDayShort(anchor), fmtDuration(day.free) + (day.overcommitted ? '<span class="flag">OVERCOMMITTED</span>' : ''),
+      [["Clock time used", fmtDuration(day.clockUsed) + " of 24h"], ["Assigned (raw sum)", fmtDuration(day.assigned)],
+       ["Parallel time", fmtDuration(day.parallel)], ["Blocks", String(day.blockCount)],
+       ["Sleep + fixed", "see blocks below"]],
+      day.overcommitted ? "bad" : day.free < 60 ? "warn" : "") +
+    metricCard("Free this week · " + fmtDayShort(ws) + " – " + fmtDayShort(we), fmtDuration(week.free),
+      [["Clock time used", fmtDuration(week.clockUsed) + " of " + fmtDuration(week.days*DAY_MINUTES)],
+       ["Assigned (raw sum)", fmtDuration(week.assigned)], ["Parallel time", fmtDuration(week.parallel)],
+       ["Blocks", String(week.blockCount)], ["Overcommitted days", String(week.overDays) + (week.overDays ? " ⚠️" : "")]],
+      week.overDays ? "bad" : "") +
+    metricCard(monthLabel, fmtDuration(month.free),
+      [["Clock time used", fmtDuration(month.clockUsed) + " of " + fmtDuration(month.days*DAY_MINUTES)],
+       ["Assigned (raw sum)", fmtDuration(month.assigned)], ["Parallel time", fmtDuration(month.parallel)],
+       ["Blocks", String(month.blockCount)], ["Overcommitted days", String(month.overDays) + (month.overDays ? " ⚠️" : "")],
+       ["Days covered", month.days + " (" + ms + " to " + me + ")"]],
+      month.overDays ? "bad" : "") +
+    metricCard("Unscheduled backlog", String(backlog.length) + (backlog.length === 1 ? " task" : " tasks"),
+      [["Backlog time", fmtDuration(backlogMin)], ["Urgent on board", String(backlog.filter(t => t.priority === "urgent").length)],
+       ["Important on board", String(backlog.filter(t => t.priority === "important").length)],
+       ["Avoid on board", String(backlog.filter(t => t.priority === "avoid").length)]],
+      "");
+}
+
+/* ---------- board ---------- */
+function renderBoard(){
+  const list = unscheduledTasks();
+  if (!list.length){
+    $("#board").innerHTML = '<p class="empty">Board is clear — every task is scheduled. Add a task to plan something new.</p>';
+    return;
+  }
+  $("#board").innerHTML = list.map(t => {
+    const c = catById(t.categoryId);
+    const color = c ? c.color : "#94a3b8";
+    return '<div class="board-task' + (selectedTaskId === t.id ? " selected" : "") + '" draggable="true" data-task-id="' + t.id + '" style="border-left-color:' + color + '">' +
+      '<div class="t">' + esc(t.title) + '<span class="pill ' + t.priority + '">' + PRIORITY_LABELS[t.priority] + '</span></div>' +
+      '<div class="m">' + fmtDuration(t.durationMinutes) + ' · ' + esc(c ? c.name : "No category") + ' · ' + RECURRENCE_LABELS[t.recurrence] + '</div>' +
+      (t.notes ? '<div class="m">' + esc(t.notes) + '</div>' : "") +
+      '<div class="actions"><button type="button" data-act="place" data-task-id="' + t.id + '">' + (selectedTaskId === t.id ? "✓ Selected — click a time slot" : "Tap to place") + '</button>' +
+      '<button type="button" data-act="edit" data-task-id="' + t.id + '">Edit</button>' +
+      '<button type="button" data-act="del" data-task-id="' + t.id + '">Delete</button></div></div>';
+  }).join("");
+  $$("#board .board-task").forEach(el => {
+    el.addEventListener("dragstart", ev => {
+      ev.dataTransfer.setData("text/plain", JSON.stringify({kind:"task", taskId: el.dataset.taskId}));
+      ev.dataTransfer.effectAllowed = "copy";
+    });
+    el.addEventListener("click", ev => {
+      const btn = ev.target.closest("button");
+      if (btn){
+        const id = btn.dataset.taskId;
+        if (btn.dataset.act === "place"){ selectedTaskId = selectedTaskId === id ? null : id; renderBoard(); }
+        else if (btn.dataset.act === "edit") openTaskModal(taskById(id));
+        else if (btn.dataset.act === "del") deleteTask(id);
+        return;
+      }
+      selectedTaskId = selectedTaskId === el.dataset.taskId ? null : el.dataset.taskId;
+      renderBoard();
+    });
+  });
+}
+
+/* ---------- calendar rendering ---------- */
+function blockHtml(b, opts){
+  opts = opts || {};
+  const c = catById(b.categoryId);
+  const color = c ? c.color : "#94a3b8";
+  const top = (b.startMinutes / 60) * PX_PER_HOUR;
+  const height = Math.max(20, (b.durationMinutes / 60) * PX_PER_HOUR);
+  const spillNote = b.startMinutes + b.durationMinutes > DAY_MINUTES ? " · ends " + fmtClock(b.startMinutes + b.durationMinutes, true) : "";
+  return '<div class="block" data-block-id="' + b.id + '" style="top:' + top + 'px;height:' + height + 'px;background:' + color + '33;border-color:' + color + '" title="' + esc(b.title + " · " + fmtTimeRange(b)) + '">' +
+    '<div class="bt">' + esc(b.title) + '</div>' +
+    '<div class="bm">' + fmtClock(b.startMinutes) + '–' + fmtClock(b.startMinutes + b.durationMinutes, true) + ' · ' + fmtDuration(b.durationMinutes) + spillNote + '</div>' +
+    (opts.noResize ? "" : '<div class="resize" data-resize="' + b.id + '" title="Drag to resize (5 min snap)"></div>') +
+    '</div>';
+}
+function spillHtml(date){
+  // Portion of yesterday's overnight blocks that lands in this day, shown dashed at the top.
+  const prev = addDays(date, -1);
+  return state.blocks.filter(b => b.date === prev && b.startMinutes + b.durationMinutes > DAY_MINUTES).map(b => {
+    const spill = b.startMinutes + b.durationMinutes - DAY_MINUTES;
+    const c = catById(b.categoryId); const color = c ? c.color : "#94a3b8";
+    const height = Math.max(20, (spill / 60) * PX_PER_HOUR);
+    return '<div class="block spill" data-block-id="' + b.id + '" style="top:0;height:' + height + 'px;background:' + color + '33;border-color:' + color + '" title="' + esc(b.title + " · overnight portion 00:00–" + fmtClock(spill) + " (started " + fmtClock(b.startMinutes) + " yesterday)") + '">' +
+      '<div class="bt">' + esc(b.title) + ' (overnight)</div><div class="bm">00:00–' + fmtClock(spill) + ' · ' + fmtDuration(spill) + ' of this day</div></div>';
+  }).join("");
+}
+function timelineHtml(date){
+  let hours = "";
+  for (let h = 0; h < 24; h++){
+    hours += '<div class="hour" data-hour="' + h + '"><span class="hour-label">' + pad(h) + ':00</span><span class="half"></span></div>';
+  }
+  return '<div class="timeline" data-date="' + date + '"><div class="timeline-scroll">' + hours +
+    blocksForDay(date).map(b => blockHtml(b)).join("") + spillHtml(date) + '</div></div>';
+}
+function renderCalendar(){
+  const cal = $("#calendar");
+  $$(".view-btn").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+  $("#dateInput").value = anchor;
+  if (view === "day"){
+    const day = statsForDay(state.blocks, anchor);
+    $("#calTitle").textContent = fmtDayTitle(anchor);
+    $("#calSub").textContent = fmtDuration(day.free) + " free · " + fmtDuration(day.clockUsed) + " used · " + day.blockCount + " blocks";
+    $("#viewLabel").textContent = "Day view (default)";
+    $("#overBanner").innerHTML = day.overcommitted
+      ? '<div class="over-banner">⚠️ Overcommitted day — ' + fmtDuration(day.assigned) + ' assigned, more than the 24h the day holds. Scheduling is allowed; this is a flag, not a block.</div>' : "";
+    cal.innerHTML = timelineHtml(anchor);
+    wireTimeline($(".timeline", cal));
+  } else if (view === "week"){
+    const ws = weekStart(anchor), we = addDays(ws, 6);
+    const week = statsForRange(state.blocks, ws, we);
+    $("#calTitle").textContent = "Week of " + fmtDayShort(ws) + " – " + fmtDayShort(we);
+    $("#calSub").textContent = fmtDuration(week.free) + " free this week · " + week.overDays + " overcommitted day(s)";
+    $("#viewLabel").textContent = "Week view — Monday to Sunday";
+    $("#overBanner").innerHTML = week.overDays
+      ? '<div class="over-banner">⚠️ ' + week.overDays + ' overcommitted day(s) this week.</div>' : "";
+    let html = '<div class="week-grid">';
+    for (let d = ws; d <= we; d = addDays(d, 1)){
+      const s = statsForDay(state.blocks, d);
+      html += '<div class="week-col' + (s.overcommitted ? " over" : "") + '"><h3>' + fmtDayShort(d) +
+        '<span class="free">' + (s.overcommitted ? "⚠️ Overcommitted" : fmtDuration(s.free) + " free") + '</span></h3>' +
+        timelineHtml(d) + '</div>';
+    }
+    cal.innerHTML = html + '</div>';
+    $$(".timeline", cal).forEach(wireTimeline);
+  } else {
+    const ms = monthStart(anchor), me = monthEnd(anchor);
+    const month = statsForRange(state.blocks, ms, me);
+    $("#calTitle").textContent = fmtMonthTitle(anchor);
+    $("#calSub").textContent = "Covers " + ms + " to " + me + " only (" + month.days + " days) · " + fmtDuration(month.free) + " free · " + month.overDays + " overcommitted day(s)";
+    $("#viewLabel").textContent = "Month view — click a day to open it";
+    $("#overBanner").innerHTML = month.overDays
+      ? '<div class="over-banner">⚠️ ' + month.overDays + ' overcommitted day(s) in ' + fmtMonthTitle(anchor) + '.</div>' : "";
+    const firstDow = (parseKey(ms).getDay() + 6) % 7; // Monday-first
+    let html = '<div class="month-grid">' +
+      ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => '<div class="month-dow">' + d + '</div>').join("");
+    for (let i = 0; i < firstDow; i++) html += '<div></div>';
+    const today = toKey(new Date());
+    for (let d = ms; d <= me; d = addDays(d, 1)){
+      const s = statsForDay(state.blocks, d);
+      html += '<button type="button" class="month-cell' + (s.overcommitted ? " over" : "") + (d === today ? " today" : "") + '" data-date="' + d + '">' +
+        '<span class="d">' + parseKey(d).getDate() + '</span><br>' +
+        '<span class="f">' + (s.blockCount === 0 ? "—" : s.overcommitted ? "⚠️ Overcommitted" : fmtDuration(s.free) + " free") + '</span><br>' +
+        '<span class="n">' + s.blockCount + ' block' + (s.blockCount === 1 ? "" : "s") + ' · ' + fmtDuration(s.clockUsed) + ' used</span></button>';
+    }
+    cal.innerHTML = html + '</div>';
+    $$(".month-cell", cal).forEach(cell => cell.addEventListener("click", () => {
+      anchor = cell.dataset.date; view = "day"; renderAll();
+    }));
+  }
+}
+function renderAll(){ renderMetrics(); renderBoard(); renderCalendar(); }
+
+/* ---------- placing, moving, resizing ---------- */
+function minutesFromEvent(timeline, ev){
+  const scroll = timeline.querySelector(".timeline-scroll");
+  const rect = scroll.getBoundingClientRect();
+  const y = ev.clientY - rect.top + scroll.scrollTop;
+  return snap5((y / PX_PER_HOUR) * 60);
+}
+function placeTask(taskId, date, startMinutes){
+  const task = taskById(taskId); if (!task) return;
+  const dates = occurrenceDates(clampToHorizon(date), task.recurrence);
+  let created = 0;
+  for (const d of dates){
+    state.blocks.push({id:uid(), taskId:task.id, title:task.title, date:d, startMinutes,
+      durationMinutes:task.durationMinutes, categoryId:task.categoryId, priority:task.priority, notes:task.notes, origin:"task"});
+    created++;
+  }
+  selectedTaskId = null;
+  saveState();
+  renderAll();
+  alert(task.title + " placed at " + fmtClock(startMinutes) + " on " + date +
+    (created > 1 ? " — " + created + " occurrences created through 31 Dec 2027 (" + RECURRENCE_LABELS[task.recurrence] + ")." : "."));
+}
+function wireTimeline(timeline){
+  const date = timeline.dataset.date;
+  timeline.addEventListener("dragover", ev => { ev.preventDefault(); ev.dataTransfer.dropEffect = "copy"; });
+  timeline.addEventListener("drop", ev => {
+    ev.preventDefault();
+    let data = null; try { data = JSON.parse(ev.dataTransfer.getData("text/plain")); } catch(e){}
+    if (data && data.kind === "task") placeTask(data.taskId, date, minutesFromEvent(timeline, ev));
+  });
+  timeline.addEventListener("click", ev => {
+    if (ev.target.closest(".block")) return;
+    const start = minutesFromEvent(timeline, ev);
+    if (selectedTaskId){ placeTask(selectedTaskId, date, start); return; }
+    openBlockModal(null, date, start); // empty slot: quick-add a block
+  });
+  // Pointer drag to move a block, resize handle to resize; snap 5 min.
+  timeline.addEventListener("pointerdown", ev => {
+    const resizeEl = ev.target.closest("[data-resize]");
+    const blockEl = ev.target.closest(".block");
+    if (!blockEl) return;
+    const block = blockById(blockEl.dataset.blockId); if (!block) return;
+    ev.preventDefault();
+    const startY = ev.clientY;
+    const origStart = block.startMinutes, origDur = block.durationMinutes;
+    const mode = resizeEl ? "resize" : "move";
+    blockEl.classList.add("dragging");
+    let moved = false;
+    const onMove = e2 => {
+      const deltaMin = Math.round(((e2.clientY - startY) / PX_PER_HOUR) * 60 / 5) * 5;
+      if (deltaMin !== 0) moved = true;
+      if (mode === "resize"){
+        block.durationMinutes = Math.max(5, Math.min(2880 - origStart, origDur + deltaMin));
+      } else {
+        block.startMinutes = Math.max(0, Math.min(1439, origStart + deltaMin));
+      }
+      blockEl.style.top = ((block.startMinutes / 60) * PX_PER_HOUR) + "px";
+      blockEl.style.height = Math.max(20, (block.durationMinutes / 60) * PX_PER_HOUR) + "px";
+    };
+    const onUp = () => {
+      document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerup", onUp);
+      blockEl.classList.remove("dragging");
+      if (!moved && mode === "move"){ openBlockModal(block); return; }
+      saveState(); renderAll();
+    };
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", onUp);
+  });
+}
+
+/* ---------- modals ---------- */
+function closeModal(){ $("#modalRoot").innerHTML = ""; }
+function openModal(html){
+  $("#modalRoot").innerHTML = '<div class="overlay" id="overlay"><div class="modal" role="dialog" aria-modal="true">' + html + '</div></div>';
+  $("#overlay").addEventListener("click", ev => { if (ev.target.id === "overlay") closeModal(); });
+}
+function categoryOptions(selectedId){
+  return state.categories.map(c => '<option value="' + c.id + '"' + (c.id === selectedId ? " selected" : "") + '>' + esc(c.name) + '</option>').join("");
+}
+function openTaskModal(task, preset){
+  const isNew = !task;
+  const t = task || {title:"", durationMinutes:60, categoryId:state.categories[0] ? state.categories[0].id : null, priority:"normal", notes:"", recurrence:"once"};
+  const p = preset || {};
+  openModal('<h2>' + (isNew ? "New task" : "Edit task") + '</h2>' +
+    '<p class="hint">A task with no blocks lives on the board. Scheduling it here creates its blocks — every occurrence up front through 31 Dec 2027 for a recurring task.</p>' +
+    '<form id="taskForm">' +
+    '<label>Title</label><input name="title" required maxlength="120" value="' + esc(t.title) + '" style="width:100%">' +
+    '<div class="row2"><div><label>Duration (minutes)</label><input name="duration" type="number" min="5" max="2880" step="5" required value="' + t.durationMinutes + '"></div>' +
+    '<div><label>Category</label><select name="category" style="width:100%">' + categoryOptions(t.categoryId) + '</select></div></div>' +
+    '<div class="row2"><div><label>Priority</label><select name="priority" style="width:100%">' +
+      Object.keys(PRIORITY_LABELS).map(k => '<option value="' + k + '"' + (t.priority === k ? " selected" : "") + '>' + PRIORITY_LABELS[k] + (k === "normal" ? " (no priority)" : "") + '</option>').join("") + '</select></div>' +
+    '<div><label>Recurrence</label><select name="recurrence" style="width:100%">' +
+      Object.keys(RECURRENCE_LABELS).map(k => '<option value="' + k + '"' + (t.recurrence === k ? " selected" : "") + '>' + RECURRENCE_LABELS[k] + '</option>').join("") + '</select></div></div>' +
+    '<label>Notes</label><textarea name="notes" rows="2" style="width:100%">' + esc(t.notes) + '</textarea>' +
+    '<label>Schedule now? (optional — leave blank to keep it on the board)</label>' +
+    '<div class="row2"><div><label>Date</label><input name="date" type="date" min="2026-01-01" max="2027-12-31" value="' + esc(p.date || "") + '" style="width:100%"></div>' +
+    '<div><label>Start time</label><input name="start" type="time" value="' + esc(p.start || "") + '" style="width:100%"></div></div>' +
+    '<div class="foot"><button type="button" id="cancelBtn">Cancel</button>' +
+    (task ? '<button type="button" class="danger" id="delTaskBtn">Delete task</button>' : "") +
+    '<button type="submit" class="primary">' + (isNew ? "Create task" : "Save task") + '</button></div></form>');
+  $("#cancelBtn").onclick = closeModal;
+  const delBtn = $("#delTaskBtn"); if (delBtn) delBtn.onclick = () => { deleteTask(task.id); closeModal(); };
+  $("#taskForm").addEventListener("submit", ev => {
+    ev.preventDefault();
+    const f = new FormData(ev.target);
+    const vals = {
+      title: String(f.get("title")).trim(),
+      durationMinutes: Math.max(5, Math.min(2880, parseInt(f.get("duration"), 10) || 60)),
+      categoryId: f.get("category") || null,
+      priority: f.get("priority"),
+      notes: String(f.get("notes") || ""),
+      recurrence: f.get("recurrence"),
+    };
+    const date = String(f.get("date") || "");
+    const startStr = String(f.get("start") || "");
+    if (isNew){
+      const nt = Object.assign({id:uid()}, vals);
+      state.tasks.push(nt);
+      if (date && startStr){
+        const hm = startStr.split(":").map(Number);
+        const dates = occurrenceDates(date, nt.recurrence);
+        for (const d of dates) state.blocks.push({id:uid(), taskId:nt.id, title:nt.title, date:d, startMinutes:hm[0]*60+hm[1], durationMinutes:nt.durationMinutes, categoryId:nt.categoryId, priority:nt.priority, notes:nt.notes, origin:"task"});
+      }
+    } else {
+      Object.assign(task, vals);
+      // Keep existing blocks in sync on title/category/priority/notes (times stay as placed).
+      for (const b of state.blocks) if (b.taskId === task.id){ b.title = task.title; b.categoryId = task.categoryId; b.priority = task.priority; b.notes = task.notes; }
+      if (date && startStr && taskBlockCount(task.id) === 0){
+        const hm = startStr.split(":").map(Number);
+        for (const d of occurrenceDates(date, task.recurrence)) state.blocks.push({id:uid(), taskId:task.id, title:task.title, date:d, startMinutes:hm[0]*60+hm[1], durationMinutes:task.durationMinutes, categoryId:task.categoryId, priority:task.priority, notes:task.notes, origin:"task"});
+      }
+    }
+    saveState(); closeModal(); renderAll();
+  });
+}
+function deleteTask(id){
+  const t = taskById(id); if (!t) return;
+  if (!confirm("Delete “" + t.title + "” and all its " + taskBlockCount(id) + " block(s)?")) return;
+  state.tasks = state.tasks.filter(x => x.id !== id);
+  state.blocks = state.blocks.filter(b => b.taskId !== id);
+  if (selectedTaskId === id) selectedTaskId = null;
+  saveState(); renderAll();
+}
+function openBlockModal(block, date, startMinutes){
+  if (block){
+    const b = block;
+    openModal('<h2>Edit block</h2><p class="hint">' + esc(b.title) + ' · ' + b.date + ' · ' + fmtTimeRange(b) +
+      (b.origin === "template" ? ' · from the routine template' : b.origin === "task" ? ' · occurrence of a task' : '') + '</p>' +
+      '<form id="blockForm">' +
+      '<label>Title</label><input name="title" required maxlength="120" value="' + esc(b.title) + '" style="width:100%">' +
+      '<div class="row3"><div><label>Date</label><input name="date" type="date" min="2026-01-01" max="2027-12-31" value="' + b.date + '" style="width:100%"></div>' +
+      '<div><label>Start</label><input name="start" type="time" value="' + fmtClock(b.startMinutes) + '" style="width:100%"></div>' +
+      '<div><label>Duration (min)</label><input name="duration" type="number" min="5" max="2880" step="5" value="' + b.durationMinutes + '"></div></div>' +
+      '<div class="row2"><div><label>Category</label><select name="category" style="width:100%">' + categoryOptions(b.categoryId) + '</select></div>' +
+      '<div><label>Priority</label><select name="priority" style="width:100%">' +
+        Object.keys(PRIORITY_LABELS).map(k => '<option value="' + k + '"' + (b.priority === k ? " selected" : "") + '>' + PRIORITY_LABELS[k] + '</option>').join("") + '</select></div></div>' +
+      '<label>Notes</label><textarea name="notes" rows="2" style="width:100%">' + esc(b.notes || "") + '</textarea>' +
+      '<div class="foot"><button type="button" id="cancelBtn">Cancel</button>' +
+      '<button type="button" class="danger" id="delBlockBtn">Delete this block</button>' +
+      (b.taskId ? '<button type="button" class="danger" id="delAllBtn">Delete all occurrences</button>' : "") +
+      '<button type="submit" class="primary">Save block</button></div></form>');
+    $("#cancelBtn").onclick = closeModal;
+    $("#delBlockBtn").onclick = () => { deleteBlock(b.id); closeModal(); };
+    const delAll = $("#delAllBtn");
+    if (delAll) delAll.onclick = () => { if (confirm("Delete every occurrence of this task? The task returns to the board.")){ state.blocks = state.blocks.filter(x => x.taskId !== b.taskId); saveState(); closeModal(); renderAll(); } };
+    $("#blockForm").addEventListener("submit", ev => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const hm = String(f.get("start")).split(":").map(Number);
+      b.title = String(f.get("title")).trim() || b.title;
+      b.date = clampToHorizon(String(f.get("date")) || b.date);
+      b.startMinutes = snap5((hm[0] || 0)*60 + (hm[1] || 0));
+      b.durationMinutes = Math.max(5, Math.min(2880, parseInt(f.get("duration"), 10) || b.durationMinutes));
+      b.categoryId = f.get("category") || null;
+      b.priority = f.get("priority");
+      b.notes = String(f.get("notes") || "");
+      saveState(); closeModal(); renderAll();
+    });
+  } else {
+    // Quick-add an ad-hoc block on an empty slot.
+    openModal('<h2>Add a block</h2><p class="hint">' + fmtDayTitle(date) + ' at ' + fmtClock(startMinutes) + '. This is a one-off block, not linked to a task.</p>' +
+      '<form id="blockForm">' +
+      '<label>Title</label><input name="title" required maxlength="120" placeholder="e.g. Deep work" style="width:100%">' +
+      '<div class="row2"><div><label>Duration (minutes)</label><input name="duration" type="number" min="5" max="2880" step="5" value="60"></div>' +
+      '<div><label>Category</label><select name="category" style="width:100%">' + categoryOptions(null) + '</select></div></div>' +
+      '<div class="row2"><div><label>Priority</label><select name="priority" style="width:100%">' +
+        Object.keys(PRIORITY_LABELS).map(k => '<option value="' + k + '">' + PRIORITY_LABELS[k] + '</option>').join("") + '</select></div>' +
+      '<div><label>Notes</label><input name="notes" style="width:100%"></div></div>' +
+      '<div class="foot"><button type="button" id="cancelBtn">Cancel</button><button type="submit" class="primary">Add block</button></div></form>');
+    $("#cancelBtn").onclick = closeModal;
+    $("#blockForm").addEventListener("submit", ev => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      state.blocks.push({id:uid(), taskId:null, title:String(f.get("title")).trim() || "Block", date,
+        startMinutes:snap5(startMinutes), durationMinutes:Math.max(5, parseInt(f.get("duration"), 10) || 60),
+        categoryId:f.get("category") || null, priority:f.get("priority"), notes:String(f.get("notes") || ""), origin:"adhoc"});
+      saveState(); closeModal(); renderAll();
+    });
+  }
+}
+function deleteBlock(id){
+  const b = blockById(id); if (!b) return;
+  if (!confirm("Delete the block “" + b.title + "” on " + b.date + "?" + (b.taskId && taskBlockCount(b.taskId) === 1 ? " Its task will return to the board." : ""))) return;
+  state.blocks = state.blocks.filter(x => x.id !== id);
+  saveState(); renderAll();
+}
+function openTemplateModal(){
+  const items = state.template.slice().sort((a,b) => a.startMinutes - b.startMinutes);
+  openModal('<div class="modal wide"><h2>Daily routine template</h2>' +
+    '<p class="hint">These blocks auto-fill a day when you apply the template to a date range. Edit the template, then apply it — existing blocks with the same title, date and start time are not duplicated. Sleep starting at 23:00 runs overnight; its 00:00–07:00 portion counts on the next day.</p>' +
+    '<div id="tplList">' + items.map(it => {
+      const c = catById(it.categoryId);
+      return '<div class="tpl-item" data-id="' + it.id + '"><b>' + esc(it.title) + '</b><span class="t">' + fmtClock(it.startMinutes) + ' · ' + fmtDuration(it.durationMinutes) + ' · ' + esc(c ? c.name : "—") + '</span>' +
+        '<button type="button" data-tpl-edit="' + it.id + '">Edit</button><button type="button" data-tpl-del="' + it.id + '">Remove</button></div>';
+    }).join("") + '</div>' +
+    '<div class="row3"><div><label>New item title</label><input id="tplTitle" placeholder="e.g. Wind down"></div>' +
+    '<div><label>Start</label><input id="tplStart" type="time" value="21:00"></div>' +
+    '<div><label>Duration (min)</label><input id="tplDur" type="number" min="5" max="1440" step="5" value="30"></div></div>' +
+    '<div class="row2"><div><label>Category</label><select id="tplCat" style="width:100%">' + categoryOptions(null) + '</select></div>' +
+    '<div><label>&nbsp;</label><button type="button" id="tplAdd" style="width:100%">+ Add to template</button></div></div>' +
+    '<hr style="border:0;border-top:1px solid var(--border);margin:14px 0">' +
+    '<h2 style="font-size:15px">Apply template to a range of days</h2>' +
+    '<div class="row3"><div><label>From</label><input id="tplFrom" type="date" min="2026-01-01" max="2027-12-31" value="' + anchor + '" style="width:100%"></div>' +
+    '<div><label>To</label><input id="tplTo" type="date" min="2026-01-01" max="2027-12-31" value="' + anchor + '" style="width:100%"></div>' +
+    '<div><label>&nbsp;</label><button type="button" id="tplApply" class="primary" style="width:100%">Apply to range</button></div></div>' +
+    '<p class="hint" id="tplMsg"></p>' +
+    '<div class="foot"><button type="button" id="cancelBtn">Close</button></div></div>');
+  // The modal wrapper is .modal; widen it.
+  $(".modal", $("#modalRoot")).classList.add("wide");
+  $("#cancelBtn").onclick = closeModal;
+  $$("[data-tpl-del]").forEach(btn => btn.onclick = () => {
+    state.template = state.template.filter(x => x.id !== btn.dataset.tplDel);
+    saveState(); openTemplateModal(); renderAll();
+  });
+  $$("[data-tpl-edit]").forEach(btn => btn.onclick = () => {
+    const it = state.template.find(x => x.id === btn.dataset.tplEdit); if (!it) return;
+    const title = prompt("Title", it.title); if (title === null) return;
+    const start = prompt("Start time (HH:MM)", fmtClock(it.startMinutes)); if (start === null) return;
+    const dur = prompt("Duration in minutes", String(it.durationMinutes)); if (dur === null) return;
+    const m = /^(\d{1,2}):(\d{2})$/.exec(start.trim());
+    if (title.trim() && m){ it.title = title.trim(); it.startMinutes = (+m[1])*60 + (+m[2]); it.durationMinutes = Math.max(5, parseInt(dur, 10) || it.durationMinutes); }
+    saveState(); openTemplateModal(); renderAll();
+  });
+  $("#tplAdd").onclick = () => {
+    const title = $("#tplTitle").value.trim(); if (!title){ alert("Give the template item a title."); return; }
+    const sv = $("#tplStart").value || "21:00"; const hm = sv.split(":").map(Number);
+    state.template.push({id:uid(), title, startMinutes:hm[0]*60+hm[1], durationMinutes:Math.max(5, parseInt($("#tplDur").value, 10) || 30), categoryId:$("#tplCat").value || null, priority:"normal", notes:""});
+    saveState(); openTemplateModal(); renderAll();
+  };
+  $("#tplApply").onclick = () => {
+    const from = clampToHorizon($("#tplFrom").value || anchor);
+    const to = clampToHorizon($("#tplTo").value || from);
+    if (to < from){ $("#tplMsg").textContent = "“To” must be on or after “From”."; return; }
+    let added = 0, skipped = 0;
+    for (let d = from; d <= to; d = addDays(d, 1)){
+      for (const item of state.template){
+        const exists = state.blocks.some(b => b.date === d && b.title === item.title && b.startMinutes === item.startMinutes && b.origin === "template");
+        if (exists){ skipped++; continue; }
+        state.blocks.push({id:uid(), taskId:null, title:item.title, date:d, startMinutes:item.startMinutes, durationMinutes:item.durationMinutes, categoryId:item.categoryId, priority:item.priority, notes:item.notes, origin:"template"});
+        added++;
+      }
+    }
+    saveState(); renderAll();
+    $("#tplMsg").textContent = "Applied: " + added + " block(s) added for " + from + " to " + to + (skipped ? " (" + skipped + " already there, skipped)." : ".");
+  };
+}
+function openCategoriesModal(){
+  openModal('<h2>Categories</h2><p class="hint">Preset categories from v1, plus any you add. Deleting a category keeps its tasks and blocks — they just lose the category.</p>' +
+    '<div id="catList">' + state.categories.map(c =>
+      '<div class="cat-row"><span class="dot" style="background:' + c.color + '"></span><span>' + esc(c.name) + '</span>' +
+      '<button type="button" data-cat-edit="' + c.id + '">Rename</button><button type="button" data-cat-del="' + c.id + '">Delete</button></div>').join("") + '</div>' +
+    '<div class="row3"><div><label>New category</label><input id="catName" placeholder="e.g. Family"></div>' +
+    '<div><label>Colour</label><input id="catColor" type="color" value="#0ea5e9" style="width:100%;height:34px;padding:2px"></div>' +
+    '<div><label>&nbsp;</label><button type="button" id="catAdd" class="primary" style="width:100%">Add category</button></div></div>' +
+    '<div class="foot"><button type="button" id="cancelBtn">Close</button></div>');
+  $("#cancelBtn").onclick = closeModal;
+  $$("[data-cat-del]").forEach(btn => btn.onclick = () => {
+    const c = catById(btn.dataset.catDel);
+    if (!confirm("Delete category “" + (c ? c.name : "") + "”? Its tasks and blocks keep everything else.")) return;
+    state.categories = state.categories.filter(x => x.id !== btn.dataset.catDel);
+    for (const t of state.tasks) if (t.categoryId === btn.dataset.catDel) t.categoryId = null;
+    for (const b of state.blocks) if (b.categoryId === btn.dataset.catDel) b.categoryId = null;
+    for (const it of state.template) if (it.categoryId === btn.dataset.catDel) it.categoryId = null;
+    saveState(); openCategoriesModal(); renderAll();
+  });
+  $$("[data-cat-edit]").forEach(btn => btn.onclick = () => {
+    const c = catById(btn.dataset.catEdit); if (!c) return;
+    const name = prompt("Category name", c.name); if (name === null || !name.trim()) return;
+    c.name = name.trim(); saveState(); openCategoriesModal(); renderAll();
+  });
+  $("#catAdd").onclick = () => {
+    const name = $("#catName").value.trim(); if (!name){ alert("Give the category a name."); return; }
+    state.categories.push({id:uid(), name, color:$("#catColor").value || "#0ea5e9"});
+    saveState(); openCategoriesModal(); renderAll();
+  };
+}
+
+/* ---------- toolbar / data actions ---------- */
+$("#prevBtn").addEventListener("click", () => { anchor = addDays(anchor, view === "day" ? -1 : view === "week" ? -7 : -31); anchor = clampToHorizon(anchor); renderAll(); });
+$("#nextBtn").addEventListener("click", () => { anchor = addDays(anchor, view === "day" ? 1 : view === "week" ? 7 : 31); anchor = clampToHorizon(anchor); renderAll(); });
+$("#todayBtn").addEventListener("click", () => { anchor = clampToHorizon(toKey(new Date())); renderAll(); });
+$("#dateInput").addEventListener("change", ev => { if (ev.target.value) { anchor = clampToHorizon(ev.target.value); renderAll(); } });
+$$(".view-btn").forEach(b => b.addEventListener("click", () => { view = b.dataset.view; renderAll(); }));
+$("#newTaskBtn").addEventListener("click", () => openTaskModal(null));
+$("#templateBtn").addEventListener("click", openTemplateModal);
+$("#catsBtn").addEventListener("click", openCategoriesModal);
+$("#exportBtn").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "time-blocking-export.json"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$("#importBtn").addEventListener("click", () => $("#importFile").click());
+$("#importFile").addEventListener("change", ev => {
+  const file = ev.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (!parsed || !Array.isArray(parsed.blocks) || !Array.isArray(parsed.tasks)) throw new Error("bad file");
+      state = parsed; saveState(); renderAll(); alert("Imported " + parsed.blocks.length + " blocks and " + parsed.tasks.length + " tasks.");
+    } catch(e){ alert("That file could not be imported — it is not a time-blocking export."); }
+  };
+  reader.readAsText(file); ev.target.value = "";
+});
+$("#resetBtn").addEventListener("click", () => {
+  if (!confirm("Reset to the starter data? Your current tasks, blocks, template and categories will be replaced.")) return;
+  state = seedState(); saveState(); selectedTaskId = null; renderAll();
+});
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") closeModal(); });
+
+renderAll();
+</script>
+</body>
+</html>
