@@ -31,6 +31,17 @@
   .card.bad .big{color:var(--red)}
   .card.warn{border-color:#fcd34d;background:var(--amber-soft)}
   .flag{display:inline-block;background:var(--red);color:#fff;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;margin-left:6px;vertical-align:middle}
+  /* ---- issue #9: decluttered cards — hero number + capacity bar + breakdown ---- */
+  .card .hero-sub{font-size:12px;color:var(--dim);margin-top:2px;font-variant-numeric:tabular-nums}
+  .card .hero-sub b{color:var(--ink)}
+  .card.bad .hero-sub b{color:var(--red)}
+  .capbar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:#eef1f6;margin:9px 0 6px}
+  .cap-seg{height:100%;min-width:0}
+  .cap-legend{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .cap-legend .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+  .breakdown-toggle{margin-top:8px;background:none;border:0;padding:0;font-size:12px;color:var(--accent);font-weight:600}
+  .breakdown-toggle:hover{background:none;text-decoration:underline}
+  .breakdown{margin-top:2px}
   /* ---- toolbar ---- */
   .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
   .toolbar .spacer{flex:1}
@@ -40,6 +51,9 @@
   button.primary:hover{background:#4338ca}
   button.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
   button.danger{color:var(--red);border-color:#fecaca}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .backup-line{font-size:12px;color:var(--dim);margin:10px 0 0}
+  .backup-line button{padding:2px 8px;font-size:12px;margin-left:6px}
   input,select,textarea{font:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--ink)}
   input[type=date]{padding:6px 8px}
   label{font-size:12px;color:var(--dim);display:block;margin:10px 0 3px}
@@ -77,6 +91,8 @@
   .cal-head h2{font-size:16px;margin:0}
   .cal-head .sub{font-size:12px;color:var(--dim)}
   .over-banner{background:var(--red-soft);border:1px solid #fca5a5;color:#991b1b;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-weight:600;font-size:13px}
+  .guard-banner{background:var(--amber-soft);border:1px solid #fde68a;color:#78350f;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-weight:600;font-size:13px}
+  .guard-banner .g-row{display:block;font-weight:400;margin-top:2px}
   .timeline{position:relative;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#fff;user-select:none}
   .timeline-scroll{max-height:640px;overflow-y:auto}
   .hour{height:48px;border-bottom:1px solid #eef1f6;position:relative}
@@ -127,6 +143,8 @@
   .week-col h3{font-size:12px;margin:0;padding:8px;border-bottom:1px solid var(--border);background:#f8fafc;text-align:center}
   .week-col h3 .free{display:block;font-weight:400;color:var(--dim);font-size:11px}
   .week-col.over h3{background:var(--red-soft);color:#991b1b}
+  .week-col.guard h3{background:var(--amber-soft);color:#78350f}
+  .week-col.over.guard h3{background:#fee2e2;color:#991b1b}
   .week-col .timeline-scroll{max-height:480px}
   .week-col .block{left:4px;right:4px}
   .week-col .hour-label{display:none}
@@ -170,9 +188,34 @@
   .eval-result ul{margin:6px 0 0;padding-left:18px}
   .eval-confirm{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:13px;font-weight:600;color:#991b1b}
   .eval-confirm input{margin-top:2px}
+  /* ---- issue #11: mobile quick-check (below 700px only; desktop unchanged) ---- */
+  .mobile-bar{display:none}
+  #capacityStrip{display:none}
+  @media (max-width:700px){
+    .wrap{padding:12px 12px 32px}
+    /* Tabs + strip stick together at the top while scrolling, so the
+       section switcher and the capacity summary stay reachable without
+       scrolling back. Compact (tabs ~1 line + strip 1-2 lines) so the
+       toolbar scrolls past underneath without being hidden for long. */
+    .mobile-bar{display:block;position:sticky;top:0;z-index:30;background:var(--bg);padding:8px 0 6px;margin-bottom:10px}
+    .mobile-tabs{display:flex;gap:6px;margin-bottom:6px}
+    .mobile-tabs button{flex:1;padding:7px 4px;font-size:12.5px}
+    .mobile-tabs button.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+    #capacityStrip{display:block;font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums;line-height:1.35}
+    /* Tab visibility: only the active section shows on mobile. Desktop
+       (above 700px) is untouched — tabs are display:none and every
+       section is visible, as today. */
+    body[data-mobile-tab="timeline"] #metrics,
+    body[data-mobile-tab="backlog"] #metrics{display:none}
+    body[data-mobile-tab="capacity"] .cal-panel,
+    body[data-mobile-tab="backlog"] .cal-panel{display:none}
+    body[data-mobile-tab="capacity"] .board-panel,
+    body[data-mobile-tab="timeline"] .board-panel{display:none}
+    .layout{display:block}
+  }
 </style>
 </head>
-<body>
+<body data-mobile-tab="timeline">
 <header>
   <div>
     <h1>⏱️ Time Blocking — Day, Week &amp; Month Planner</h1>
@@ -197,13 +240,26 @@
     <button type="button" data-view="week" class="view-btn">Week</button>
     <button type="button" data-view="month" class="view-btn">Month</button>
     <label class="dim-toggle" title="Dim hours and blocks that have already passed today"><input type="checkbox" id="dimPastToggle"> Dim past hours</label>
+    <button type="button" id="undoBtn" title="Undo the last change (Ctrl+Z / Cmd+Z)" disabled>↩ Undo</button>
+    <button type="button" id="redoBtn" title="Redo (Ctrl+Shift+Z / Cmd+Shift+Z, or Ctrl+Y)" disabled>↪ Redo</button>
     <button type="button" id="newTaskBtn" class="primary">+ New task</button>
     <button type="button" id="templateBtn">Routine template</button>
     <button type="button" id="catsBtn">Categories</button>
+    <button type="button" id="guardrailsBtn">Guardrails</button>
+  </div>
+
+  <!-- issue #11: mobile-only tab switcher + sticky capacity strip (hidden on desktop) -->
+  <div class="mobile-bar">
+    <nav class="mobile-tabs" role="tablist" aria-label="Sections">
+      <button type="button" class="mobile-tab" data-mobile-tab="capacity" role="tab" aria-selected="false">Capacity Check</button>
+      <button type="button" class="mobile-tab active" data-mobile-tab="timeline" role="tab" aria-selected="true">Timeline</button>
+      <button type="button" class="mobile-tab" data-mobile-tab="backlog" role="tab" aria-selected="false">Backlog</button>
+    </nav>
+    <div id="capacityStrip" aria-live="polite"></div>
   </div>
 
   <div class="layout">
-    <aside class="panel" aria-label="Unscheduled tasks board">
+    <aside class="panel board-panel" aria-label="Unscheduled tasks board">
       <h2>📌 Board — unscheduled tasks</h2>
       <p class="hint">Drag a task onto the calendar, or click a task to select it and then click a time slot to place it (tap-to-place). A task stays on the board until its scheduled time reaches its estimated total (adjusted by its quality multiplier); deleting all its blocks returns it here.</p>
       <div style="margin-bottom:10px"><button type="button" id="reviewBtn">🗓️ Weekly review</button></div>
@@ -217,10 +273,11 @@
         <input type="file" id="importFile" accept="application/json" hidden>
         <button type="button" id="resetBtn" class="danger">Reset to starter data</button>
       </div>
+      <p class="backup-line" id="backupLine">Last exported: never</p>
       <p class="hint" style="margin-top:10px">Recurring tasks create <b>all</b> their occurrences up front, through 31 Dec 2027, when they are first scheduled. Hourly is the exception: every hour on the first day only.</p>
     </aside>
 
-    <section class="panel" aria-label="Calendar">
+    <section class="panel cal-panel" aria-label="Calendar">
       <div class="cal-head"><h2 id="calTitle"></h2><span class="sub" id="calSub"></span></div>
       <div class="legend" id="blockLegend"></div>
       <div id="overBanner"></div>
@@ -230,10 +287,12 @@
 
   <footer>
     Free time = unallocated clock time (24h − clock time covered by blocks). Parallel blocks count the shared clock time once;
-    “assigned” is the raw sum of block minutes, so assigned − clock used = parallel time. A day is overcommitted when assigned &gt; 24h.
+    “assigned” is the raw sum of block minutes, so assigned − clock used = parallel time.     A day is overcommitted when assigned &gt; 24h.
+    Guardrails (issue #7, configurable via the Guardrails button) flag a day without blocking it: sleep under the minimum (default 7h), active work over the maximum (default 9h/day), or discretionary free time under the required recovery minimum (default 60 min/day). Sleep/work are clock minutes of blocks in the Sleep/Work categories (title “Sleep”/“Work” if the category is missing), split at midnight like all day counts.
     Overnight blocks are split at midnight for day counts (e.g. sleep 23:00–07:00 counts 1h on the first day and 7h on the next).
     Discretionary (usable) free time — the big number on the Free cards — is raw free time minus night hours (23:00–07:00), minus free gaps under 30 minutes, minus protected buffers (none yet — issue #4).
     Net after backlog (issue #3) = discretionary free time minus all unscheduled backlog time; the same backlog total is subtracted from the Today, This Week and This Month cards. A Free card turns amber when the backlog exceeds its discretionary free time by up to 1 hour, and red when it exceeds it by more than 1 hour (a negative net).
+    Each card shows its discretionary free time as the big number, Net after backlog just under it, and a capacity bar — Non-negotiable (protected time) vs Committed vs Free (discretionary), plus the unusable remainder (night hours and free gaps under 30 min) so the bar always covers the whole horizon. The Backlog card's bar is backlog time vs discretionary free this week. Clock time used, Assigned, Parallel time, Blocks and the other secondary rows sit behind each card's own “Show breakdown” toggle (collapsed by default).
     The month card covers only the days of that month (for December: 1–31 Dec).
     “Evaluate Commitment” (in New task) previews a new commitment against discretionary free time from today to its deadline: remaining discretionary, tight days (under 60 min discretionary left after spreading the work evenly), overcommitted days (assigned + the even share over 24h), and backlog tasks crowded out. Estimated hours are used as given — no quality multiplier is applied yet (issue #5).
   </footer>
@@ -386,7 +445,11 @@ function bufferMinutesForDay(blocks, date){
   }
   return total;
 }
-function protectedMinutesForDay(blocks, date){
+/* Non-negotiable clock minutes for a day: the union of the day's
+   non-negotiable intervals (parallel non-negotiable blocks share the
+   clock time once). Issue #9 splits this out of protectedMinutesForDay
+   so the capacity bar can show Non-negotiable vs Committed separately. */
+function nonNegotiableClockMinutesForDay(blocks, date){
   const nn = blocks.filter(isNonNegotiable);
   const intervals = dayIntervals(nn, date);
   const sorted = intervals.slice().sort((a, b) => a[0] - b[0]);
@@ -396,7 +459,70 @@ function protectedMinutesForDay(blocks, date){
     else if (iv[1] > curE) curE = iv[1];
   }
   if (curE >= 0) clockUsed += curE - curS;
-  return clockUsed + bufferMinutesForDay(blocks, date);
+  return clockUsed;
+}
+function protectedMinutesForDay(blocks, date){
+  return nonNegotiableClockMinutesForDay(blocks, date) + bufferMinutesForDay(blocks, date);
+}
+/* ---------- capacity bar segments — issue #9 ---------- */
+/* Partition of a horizon (from..to, inclusive) into four segments that
+   always sum to the horizon total (days * 1440):
+   - Non-negotiable: non-negotiable clock minutes + the buffers that
+     actually ate into usable free time (see below).
+   - Committed: clock time used by all other blocks.
+   - Free: discretionary (usable) free time — the hero number (#1).
+   - Unusable: raw free time that discretionary excludes — night hours
+     (23:00–07:00) plus free gaps under 30 min.
+   The bar in the task text has three named segments; "Unusable" is the
+   honest remainder that makes the bar a true partition of the horizon
+   (without it the three named segments would leave a gap whenever night
+   hours or short fragments exist). Buffers are counted only up to the
+   usable free time they could consume (effectiveBuffer): a buffer larger
+   than the day's usable free time is phantom protection, and counting
+   the excess would push the segments over 100%. Per-day math:
+   clockUsed + effBuffer + discretionary + night + fragment
+   = clockUsed + (usable − discretionary) + discretionary + (rawFree − usable)
+   = clockUsed + rawFree = 1440. */
+function capacitySegmentsForRange(blocks, from, to){
+  const total = {nonNegotiable:0, committed:0, free:0, unusable:0, days:0};
+  for (let d = from; d <= to; d = addDays(d, 1)){
+    const day = statsForDay(blocks, d);
+    const disc = discretionaryForDay(blocks, d);
+    const nnClock = nonNegotiableClockMinutesForDay(blocks, d);
+    const buffers = bufferMinutesForDay(blocks, d);
+    const usable = Math.max(0, disc.rawFree - disc.nightExcluded - disc.fragmentExcluded);
+    const effectiveBuffer = Math.max(0, Math.min(buffers, usable - disc.minutes));
+    total.nonNegotiable += nnClock + effectiveBuffer;
+    total.committed += day.clockUsed - nnClock;
+    total.free += disc.minutes;
+    total.unusable += disc.nightExcluded + disc.fragmentExcluded;
+    total.days++;
+  }
+  return total;
+}
+/* Renders the stacked capacity bar + legend for one card. `segments` is an
+   array of {label, color, minutes, title?}; `total` is the horizon total
+   in minutes. Widths are rounded to 1 decimal and the largest segment is
+   adjusted by the rounding residual, so the rendered widths always sum
+   to exactly 100%. Zero-minute segments get no bar slice but still appear
+   in the legend (with 0%). A zero total (cannot happen for a Free card,
+   but the Backlog card can be 0/0) renders an empty bar. */
+function capacityBarHtml(segments, total){
+  const pcts = segments.map(s => total > 0 ? s.minutes / total * 100 : 0);
+  const rounded = pcts.map(p => Math.round(p * 10) / 10);
+  let residual = Math.round((100 - rounded.reduce((a, b) => a + b, 0)) * 10) / 10;
+  if (total > 0 && segments.length){
+    let largest = 0;
+    rounded.forEach((p, i) => { if (p > rounded[largest]) largest = i; });
+    rounded[largest] = Math.round((rounded[largest] + residual) * 10) / 10;
+  }
+  const bar = '<div class="capbar" role="img" aria-label="' +
+    esc(segments.map((s, i) => s.label + " " + pcts[i].toFixed(1) + "%").join(", ")) + '">' +
+    segments.map((s, i) => rounded[i] <= 0 ? "" :
+      '<div class="cap-seg" style="width:' + rounded[i] + '%;background:' + s.color + '" title="' + esc(s.label + ": " + fmtDuration(s.minutes) + " (" + pcts[i].toFixed(1) + "%)") + '"></div>').join("") + '</div>';
+  const legend = '<div class="cap-legend">' + segments.map((s, i) =>
+    '<span><span class="sw" style="background:' + s.color + '"></span>' + esc(s.label) + ' ' + fmtDuration(s.minutes) + ' · ' + pcts[i].toFixed(1) + '%</span>').join("") + '</div>';
+  return bar + legend;
 }
 function firmnessOptions(selected){
   const sel = normalizeFirmness(selected);
@@ -459,12 +585,19 @@ function statsForRange(blocks, from, to){
    only its usable part, and a free interval whose usable part is < 30 min
    counts 0. Later issues #2, #3 and #9 reuse discretionaryForDay /
    discretionaryForRange. */
-const DEFAULT_SETTINGS = {nightStartMinutes: 23*60, nightEndMinutes: 7*60, minUsableGapMinutes: 30};
+const DEFAULT_SETTINGS = {nightStartMinutes: 23*60, nightEndMinutes: 7*60, minUsableGapMinutes: 30, minSleepHours: 7, maxWorkHours: 9, minRecoveryMinutes: 60};
 function getSettings(){ return state && state.settings ? Object.assign({}, DEFAULT_SETTINGS, state.settings) : Object.assign({}, DEFAULT_SETTINGS); }
 function ensureSettings(){
   // Old saved state (or an import) may have no settings object: default it.
   if (!state.settings || typeof state.settings !== "object") state.settings = {};
   state.settings = Object.assign({}, DEFAULT_SETTINGS, state.settings);
+  // Issue #7 — guardrail settings: an old/imported state has no guardrail
+  // keys (they default via DEFAULT_SETTINGS above); a stored value that is
+  // missing, non-numeric or out of range falls back to the default too.
+  const numOr = (v, d) => { const n = parseFloat(v); return Number.isFinite(n) ? n : d; };
+  state.settings.minSleepHours = Math.max(0, Math.min(24, numOr(state.settings.minSleepHours, DEFAULT_SETTINGS.minSleepHours)));
+  state.settings.maxWorkHours = Math.max(0, Math.min(24, numOr(state.settings.maxWorkHours, DEFAULT_SETTINGS.maxWorkHours)));
+  state.settings.minRecoveryMinutes = Math.max(0, Math.min(DAY_MINUTES, numOr(state.settings.minRecoveryMinutes, DEFAULT_SETTINGS.minRecoveryMinutes)));
 }
 /* Minutes of protected buffer on a day. Filled in by issue #4: delegates
    to bufferMinutesForDay(blocks, date) — buffers attached to that day's
@@ -526,6 +659,111 @@ function discretionaryForRange(blocks, from, to){
   }
   return total;
 }
+/* ---------- Overcommitment & burnout guardrails — issue #7 ---------- */
+/* Guardrails flag, never block. Three user-configurable thresholds live in
+   state.settings (defaults: min sleep 7h, max active work 9h/day, required
+   unscheduled recovery 60 min/day). Old saved state without them defaults
+   via ensureSettings(); the Guardrails button opens a modal to change them.
+   Definitions (all clock minutes, midnight-split union logic, as in
+   statsForDay — parallel blocks share the clock time once):
+   - Sleep hours = clock minutes of blocks on that day whose CATEGORY name
+     is "Sleep"; if a block has no category, its TITLE "Sleep" is used.
+   - Work hours = the same, for category/title "Work".
+   - Recovery = discretionaryForDay(blocks, date).minutes (usable free
+     time: raw free minus night hours, minus gaps under the min gap, minus
+     protected buffers — issue #1).
+   A violation fires even when total assigned time is under 24h: e.g. 16h
+   work + 4h sleep is assigned 20h (not overcommitted) but violates both
+   the sleep and the work guardrail. The original overcommitted rule
+   (assigned > 24h) is untouched and reported separately. */
+function categoryNameOfBlock(b){
+  const c = b && b.categoryId ? catById(b.categoryId) : null;
+  return c ? c.name : "";
+}
+function blockMatchesName(b, name){
+  const catName = categoryNameOfBlock(b);
+  if (catName) return catName.trim().toLowerCase() === name.toLowerCase();
+  return String(b && b.title || "").trim().toLowerCase() === name.toLowerCase();
+}
+/* Clock minutes of blocks matching `name` on `date`, union-merged so
+   parallel blocks share the clock time once (mergedBusyIntervals on the
+   filtered list, which splits overnight blocks at midnight via
+   dayIntervals, exactly like statsForDay). */
+function categoryClockMinutesForDay(blocks, date, name){
+  const matching = (blocks || []).filter(b => blockMatchesName(b, name));
+  return mergedBusyIntervals(matching, date).reduce((sum, iv) => sum + (iv[1] - iv[0]), 0);
+}
+function sleepMinutesForDay(blocks, date){ return categoryClockMinutesForDay(blocks, date, "Sleep"); }
+function workMinutesForDay(blocks, date){ return categoryClockMinutesForDay(blocks, date, "Work"); }
+/* Violations for one day. Each entry: {type, actual, limit} with actual and
+   limit in MINUTES. Empty array = no violation. Types: "sleep" (actual <
+   limit), "work" (actual > limit), "recovery" (actual < limit). */
+function guardrailViolationsForDay(blocks, date){
+  const settings = getSettings();
+  const out = [];
+  /* Coordinator merge fix (issue #7): a day with no blocks at all is
+     unplanned, not "0h sleep" — without this, Week view flags every
+     unscheduled day. Sleep is only checked on days that have at least
+     one block. (Work/recovery need no such guard: 0 work and a full
+     day of discretionary free time never violate.) */
+  const hasBlocks = statsForDay(blocks, date).blockCount > 0;
+  const sleepMin = sleepMinutesForDay(blocks, date);
+  const sleepLimit = settings.minSleepHours * 60;
+  if (hasBlocks && sleepMin < sleepLimit) out.push({type:"sleep", actual:sleepMin, limit:sleepLimit});
+  const workMin = workMinutesForDay(blocks, date);
+  const workLimit = settings.maxWorkHours * 60;
+  if (workMin > workLimit) out.push({type:"work", actual:workMin, limit:workLimit});
+  const recoveryMin = discretionaryForDay(blocks, date).minutes;
+  const recoveryLimit = settings.minRecoveryMinutes;
+  if (recoveryMin < recoveryLimit) out.push({type:"recovery", actual:recoveryMin, limit:recoveryLimit});
+  return out;
+}
+/* Violations over a date range (inclusive). Returns {days, violatingDays,
+   totalDays, worst} where days is [{date, violations}] for violating days
+   only, and worst holds the most extreme actual per type across the range
+   (least sleep, most work, least recovery) with its limit. */
+function guardrailViolationsForRange(blocks, from, to){
+  const days = [];
+  const worst = {sleep:null, work:null, recovery:null};
+  let totalDays = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)){
+    totalDays++;
+    const v = guardrailViolationsForDay(blocks, d);
+    if (!v.length) continue;
+    days.push({date:d, violations:v});
+    for (const item of v){
+      const cur = worst[item.type];
+      if (!cur) { worst[item.type] = {actual:item.actual, limit:item.limit, date:d}; continue; }
+      if (item.type === "work" ? item.actual > cur.actual : item.actual < cur.actual)
+        worst[item.type] = {actual:item.actual, limit:item.limit, date:d};
+    }
+  }
+  return {days, violatingDays:days.length, totalDays, worst};
+}
+/* One-line human text for a single violation, e.g.
+   "Sleep 5h 30m — below your 7h minimum". */
+function guardrailViolationText(v){
+  if (v.type === "sleep") return "Sleep " + fmtDuration(v.actual) + " — below your " + fmtDuration(v.limit) + " minimum";
+  if (v.type === "work") return "Work " + fmtDuration(v.actual) + " — above your " + fmtDuration(v.limit) + "/day maximum";
+  return "Recovery " + fmtDuration(v.actual) + " discretionary — below your " + fmtDuration(v.limit) + "/day minimum";
+}
+/* Short summary for a metric-card row (one row only): "OK", or the first
+   violation in short form plus a count of any others. */
+function guardrailSummaryForDay(blocks, date){
+  const v = guardrailViolationsForDay(blocks, date);
+  if (!v.length) return "OK";
+  const first = v[0];
+  const short = first.type === "sleep" ? "Sleep " + fmtDuration(first.actual) + " < " + fmtDuration(first.limit)
+    : first.type === "work" ? "Work " + fmtDuration(first.actual) + " > " + fmtDuration(first.limit)
+    : "Recovery " + fmtDuration(first.actual) + " < " + fmtDuration(first.limit);
+  return "⚠️ " + short + (v.length > 1 ? " (+" + (v.length - 1) + " more)" : "");
+}
+function guardrailSummaryForRange(blocks, from, to){
+  const r = guardrailViolationsForRange(blocks, from, to);
+  if (!r.violatingDays) return "OK";
+  return "⚠️ " + r.violatingDays + " day" + (r.violatingDays === 1 ? " violates" : "s violate");
+}
+
 /* ---------- Evaluate Commitment — issue #2 ---------- */
 /* Pure preview logic (no DOM), so it can be tested outside the browser.
    Window: from `from` to `to` inclusive (the caller passes the anchor
@@ -716,6 +954,83 @@ let view = "day";
 let selectedTaskId = null; // tap-to-place selection on the board
 let dragState = null;      // pointer drag of a placed block
 
+/* ---------- issue #10: undo / redo + last-export indicator ---------- */
+/* Undo/redo are whole-state snapshots (JSON strings), max 50 entries.
+   pushHistory() snapshots the state BEFORE a mutation and clears the redo
+   stack; undo()/redo() swap the current snapshot onto the other stack,
+   restore it, then saveState() + renderAll() like any other change.
+   The stacks live only in memory — they are not persisted to localStorage,
+   so they start empty on every page load. */
+let undoStack = [];
+let redoStack = [];
+function pushHistory(preMadeSnapshot){
+  // preMadeSnapshot: a snapshot taken before the mutation already happened
+  // (used by drag/resize, where the block is mutated live during the drag).
+  undoStack.push(preMadeSnapshot || JSON.stringify(state));
+  if (undoStack.length > 50) undoStack.shift();
+  redoStack = [];
+  updateUndoRedoButtons();
+}
+function undo(){
+  if (!undoStack.length) return;
+  redoStack.push(JSON.stringify(state));
+  state = JSON.parse(undoStack.pop());
+  if (selectedTaskId && !taskById(selectedTaskId)) selectedTaskId = null;
+  saveState(); renderAll();
+}
+function redo(){
+  if (!redoStack.length) return;
+  undoStack.push(JSON.stringify(state));
+  state = JSON.parse(redoStack.pop());
+  if (selectedTaskId && !taskById(selectedTaskId)) selectedTaskId = null;
+  saveState(); renderAll();
+}
+function updateUndoRedoButtons(){
+  const u = $("#undoBtn"), r = $("#redoBtn");
+  if (u) u.disabled = undoStack.length === 0;
+  if (r) r.disabled = redoStack.length === 0;
+}
+/* Last export is kept in its own localStorage key, NOT in the main state
+   object, so exporting/importing state never overwrites it. A missing or
+   unparseable value means "never". */
+const LAST_EXPORT_KEY = "timeblocking.lastExportAt";
+const BACKUP_STALE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+function getLastExportAt(){
+  try {
+    const raw = localStorage.getItem(LAST_EXPORT_KEY);
+    if (!raw) return null;
+    const d = new Date(raw);
+    return Number.isNaN(d.getTime()) ? null : d;
+  } catch(e){ return null; }
+}
+function setLastExportAt(date){
+  try { localStorage.setItem(LAST_EXPORT_KEY, (date || new Date()).toISOString()); } catch(e){}
+}
+function lastExportLabel(){
+  const d = getLastExportAt();
+  if (!d) return "never";
+  const days = Math.floor((Date.now() - d.getTime()) / 86400000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  return days + " days ago";
+}
+function isBackupStale(){
+  const d = getLastExportAt();
+  if (!d) return true;
+  return (Date.now() - d.getTime()) > BACKUP_STALE_MS;
+}
+/* Subtle line under the Data controls. When the last export is more than
+   7 days ago (or never), a one-click "Back up now" button appears next to
+   it and runs the existing export. No alerts/popups. Called from
+   renderAll(), so it refreshes after every major schedule change. */
+function renderBackupIndicator(){
+  const line = $("#backupLine"); if (!line) return;
+  line.innerHTML = "Last exported: " + esc(lastExportLabel()) +
+    (isBackupStale() ? ' <button type="button" id="backupNowBtn">Back up now</button>' : "");
+  const btn = $("#backupNowBtn");
+  if (btn) btn.addEventListener("click", exportState);
+}
+
 const catById = id => state.categories.find(c => c.id === id);
 const taskById = id => state.tasks.find(t => t.id === id);
 const blockById = id => state.blocks.find(b => b.id === id);
@@ -754,14 +1069,35 @@ function fmtTimeRange(b){
    card itself is a gauge. Free cards: fill = % free (the % not consumed).
    Backlog: fill = backlog time as % of (backlog time + free this week),
    i.e. how much of the week's remaining capacity the backlog would take. */
-function metricCard(label, big, rows, tone, fillPct){
+function metricCard(label, big, rows, tone, fillPct, opts){
+  opts = opts || {};
   const pct = fillPct == null ? null : clampPct(fillPct);
+  /* Issue #9 — decluttered cards: one hero number (the big number, still
+     discretionary free time per #1), a short sub-line under it (Net after
+     backlog per #3, so that signal is not lost), a stacked capacity bar,
+     and the secondary math behind a per-card "Show breakdown" toggle.
+     Default collapsed. Expanded state lives in expandedMetricCards (a
+     Set of card ids, one entry per card — toggling one card never opens
+     another). Rows are always rendered, only hidden, so nothing is
+     deleted, only collapsed. The bottom fill (pre-task) is unchanged. */
+  const id = opts.id || "";
+  const expanded = id && expandedMetricCards.has(id);
+  const breakdown = '<button type="button" class="breakdown-toggle" data-breakdown-toggle="' + esc(id) + '" aria-expanded="' + (expanded ? "true" : "false") + '">' +
+    (expanded ? "Hide breakdown ▾" : "Show breakdown ▸") + '</button>' +
+    '<div class="breakdown"' + (expanded ? "" : ' style="display:none"') + '>' +
+    rows.map(r => '<div class="row"><span>' + esc(r[0]) + '</span><b>' + r[1] + '</b></div>').join("") + '</div>';
   return '<div class="card' + (tone === "bad" ? " bad" : tone === "warn" ? " warn" : "") + '">' +
     (pct == null ? "" : '<div class="fill" style="height:' + pct + '%"></div><span class="fill-pct">' + pct + '%</span>') +
     '<h2>' + esc(label) + '</h2>' +
     '<div class="big">' + big + '</div>' +
-    rows.map(r => '<div class="row"><span>' + esc(r[0]) + '</span><b>' + r[1] + '</b></div>').join("") + '</div>';
+    (opts.heroSub ? '<div class="hero-sub">' + opts.heroSub + '</div>' : "") +
+    (opts.barHtml || "") + breakdown + '</div>';
 }
+/* Issue #9 — per-card breakdown state. A Set of card ids ("today",
+   "week", "month", "backlog"); each card toggles its own entry. The
+   single delegated click handler on #metrics (wired once, near the
+   toolbar listeners at the bottom) flips one entry and re-renders. */
+const expandedMetricCards = new Set();
 /* The big number on the three Free cards is DISCRETIONARY (usable) free
    time — raw clock free time minus night hours, minus gaps under 30 min,
    minus protected buffers (0 until issue #4). Raw clock free time stays
@@ -817,29 +1153,63 @@ function renderMetrics(){
   const netWeek = netCapacityAfterBacklog(discWeek.minutes, backlogMin);
   const netMonth = netCapacityAfterBacklog(discMonth.minutes, backlogMin);
   const monthLabel = "Free this month · " + fmtMonthTitle(anchor) + " (" + ms.slice(8) + "–" + me.slice(8) + " " + parseKey(ms).toLocaleDateString(undefined,{month:"short"}) + " only)";
+  /* Issue #9 — capacity bars. Free cards: Non-negotiable (protected
+     minutes, #4) vs Committed (clock used minus non-negotiable) vs Free
+     (discretionary, the hero number) vs Unusable (night + short gaps).
+     The Free segment % of the horizon total is the same number as the
+     bottom fill % (discretionary / total), so bar and fill agree.
+     Backlog card: backlog remaining time vs discretionary free this week.
+     NOTE: the Backlog card's bottom fill is the pre-task one — backlog /
+     (backlog + RAW free this week) — while its bar uses discretionary
+     free this week as the second segment, per the issue text, so on that
+     card bar and fill use different denominators and do not agree exactly. */
+  const segDay = capacitySegmentsForRange(state.blocks, anchor, anchor);
+  const segWeek = capacitySegmentsForRange(state.blocks, ws, we);
+  const segMonth = capacitySegmentsForRange(state.blocks, ms, me);
+  const freeBar = seg => capacityBarHtml([
+    {label:"Non-negotiable", color:"#64748b", minutes:seg.nonNegotiable},
+    {label:"Committed", color:"#4f46e5", minutes:seg.committed},
+    {label:"Free", color:"#22c55e", minutes:seg.free},
+    {label:"Unusable (night / short gaps)", color:"#e2e8f0", minutes:seg.unusable}
+  ], seg.days * DAY_MINUTES);
+  const backlogBarTotal = backlogMin + discWeek.minutes;
+  const backlogBar = capacityBarHtml([
+    {label:"Backlog", color:"#dc2626", minutes:backlogMin},
+    {label:"Free this week (discretionary)", color:"#22c55e", minutes:discWeek.minutes}
+  ], backlogBarTotal);
   $("#metrics").innerHTML =
     metricCard("Free today · " + fmtDayShort(anchor), fmtDuration(discDay.minutes) + (day.overcommitted ? '<span class="flag">OVERCOMMITTED</span>' : ''),
-      [["Net after backlog (all unscheduled)", fmtDuration(netDay)], ["Raw free", fmtDuration(discDay.rawFree)], ["Clock time used", fmtDuration(day.clockUsed) + " of 24h"], ["Assigned (raw sum)", fmtDuration(day.assigned)],
+      [["Net after backlog (all unscheduled)", fmtDuration(netDay)], ["Guardrails", guardrailSummaryForDay(state.blocks, anchor)], ["Raw free", fmtDuration(discDay.rawFree)], ["Clock time used", fmtDuration(day.clockUsed) + " of 24h"], ["Assigned (raw sum)", fmtDuration(day.assigned)],
        ["Parallel time", fmtDuration(day.parallel)], ["Blocks", String(day.blockCount)]],
-      worstTone(day.overcommitted ? "bad" : discDay.minutes < 60 ? "warn" : "", netCapacityTone(netDay)), discDay.minutes / DAY_MINUTES * 100) +
+      worstTone(day.overcommitted ? "bad" : discDay.minutes < 60 ? "warn" : "", netCapacityTone(netDay)), discDay.minutes / DAY_MINUTES * 100,
+      {id:"today", heroSub:'Net after backlog: <b>' + fmtDuration(netDay) + '</b>', barHtml:freeBar(segDay)}) +
     metricCard("Free this week · " + fmtDayShort(ws) + " – " + fmtDayShort(we), fmtDuration(discWeek.minutes),
-      [["Net after backlog (all unscheduled)", fmtDuration(netWeek)], ["Raw free", fmtDuration(discWeek.rawFree)],
+      [["Net after backlog (all unscheduled)", fmtDuration(netWeek)], ["Guardrails", guardrailSummaryForRange(state.blocks, ws, we)], ["Raw free", fmtDuration(discWeek.rawFree)],
        ["Clock time used", fmtDuration(week.clockUsed) + " of " + fmtDuration(week.days*DAY_MINUTES)],
        ["Assigned (raw sum)", fmtDuration(week.assigned)], ["Parallel time", fmtDuration(week.parallel)],
        ["Blocks", String(week.blockCount)], ["Overcommitted days", String(week.overDays) + (week.overDays ? " ⚠️" : "")]],
-      worstTone(week.overDays ? "bad" : "", netCapacityTone(netWeek)), discWeek.minutes / (week.days * DAY_MINUTES) * 100) +
+      worstTone(week.overDays ? "bad" : "", netCapacityTone(netWeek)), discWeek.minutes / (week.days * DAY_MINUTES) * 100,
+      {id:"week", heroSub:'Net after backlog: <b>' + fmtDuration(netWeek) + '</b>', barHtml:freeBar(segWeek)}) +
     metricCard(monthLabel, fmtDuration(discMonth.minutes),
       [["Net after backlog (all unscheduled)", fmtDuration(netMonth)], ["Raw free", fmtDuration(discMonth.rawFree)],
        ["Clock time used", fmtDuration(month.clockUsed) + " of " + fmtDuration(month.days*DAY_MINUTES)],
        ["Assigned (raw sum)", fmtDuration(month.assigned)], ["Parallel time", fmtDuration(month.parallel)],
        ["Blocks", String(month.blockCount)], ["Overcommitted days", String(month.overDays) + (month.overDays ? " ⚠️" : "")],
        ["Days covered", month.days + " (" + ms + " to " + me + ")"]],
-      worstTone(month.overDays ? "bad" : "", netCapacityTone(netMonth)), discMonth.minutes / (month.days * DAY_MINUTES) * 100) +
+      worstTone(month.overDays ? "bad" : "", netCapacityTone(netMonth)), discMonth.minutes / (month.days * DAY_MINUTES) * 100,
+      {id:"month", heroSub:'Net after backlog: <b>' + fmtDuration(netMonth) + '</b>', barHtml:freeBar(segMonth)}) +
     metricCard("Unscheduled backlog", String(backlog.length) + (backlog.length === 1 ? " task" : " tasks"),
       [["Backlog time", fmtDuration(backlogMin)], ["vs discretionary free this week", fmtDuration(netWeek)], ["Urgent on board", String(backlog.filter(t => t.priority === "urgent").length)],
        ["Important on board", String(backlog.filter(t => t.priority === "important").length)],
        ["Avoid on board", String(backlog.filter(t => t.priority === "avoid").length)]],
-      "", backlogMin === 0 ? 0 : backlogMin / (backlogMin + week.free) * 100);
+      "", backlogMin === 0 ? 0 : backlogMin / (backlogMin + week.free) * 100,
+      {id:"backlog", heroSub:'Backlog time: <b>' + fmtDuration(backlogMin) + '</b>', barHtml:backlogBar});
+  /* Issue #11 — mobile capacity strip: reuses the discretionary and
+     net-after-backlog numbers computed above (no recomputation, no new
+     metric). renderMetrics runs on every renderAll, so the strip stays
+     in sync with the cards. */
+  const strip = $("#capacityStrip");
+  if (strip) strip.textContent = "Free today " + fmtDuration(discDay.minutes) + " \u00b7 Week " + fmtDuration(discWeek.minutes) + " \u00b7 Net after backlog " + fmtDuration(netDay) + (day.overcommitted ? " \u00b7 \u26a0\ufe0f Overcommitted" : "");
 }
 
 /* ---------- board ---------- */
@@ -1116,8 +1486,12 @@ function renderCalendar(){
     $("#calSub").textContent = fmtDuration(day.free) + " free · " + fmtDuration(day.clockUsed) + " used · " + day.blockCount + " blocks";
     $("#viewLabel").textContent = "Day view (default)";
     $("#blockLegend").innerHTML = legendHtml();
-    $("#overBanner").innerHTML = day.overcommitted
-      ? '<div class="over-banner">⚠️ Overcommitted day — ' + fmtDuration(day.assigned) + ' assigned, more than the 24h the day holds. Scheduling is allowed; this is a flag, not a block.</div>' : "";
+    const dayGuardrails = guardrailViolationsForDay(state.blocks, anchor);
+    $("#overBanner").innerHTML = (day.overcommitted
+      ? '<div class="over-banner">⚠️ Overcommitted day — ' + fmtDuration(day.assigned) + ' assigned, more than the 24h the day holds. Scheduling is allowed; this is a flag, not a block.</div>' : "") +
+      (dayGuardrails.length
+        ? '<div class="guard-banner">⚠️ Guardrail warning — this day breaks your health/recovery limits (flag only, scheduling is still allowed):' +
+          dayGuardrails.map(v => '<span class="g-row">• ' + esc(guardrailViolationText(v)) + '</span>').join("") + '</div>' : "");
     cal.innerHTML = timelineHtml(anchor);
     wireTimeline($(".timeline", cal));
   } else if (view === "week"){
@@ -1127,13 +1501,18 @@ function renderCalendar(){
     $("#calSub").textContent = fmtDuration(week.free) + " free this week · " + week.overDays + " overcommitted day(s)";
     $("#viewLabel").textContent = "Week view — Monday to Sunday";
     $("#blockLegend").innerHTML = legendHtml();
-    $("#overBanner").innerHTML = week.overDays
-      ? '<div class="over-banner">⚠️ ' + week.overDays + ' overcommitted day(s) this week.</div>' : "";
+    const weekGuardrails = guardrailViolationsForRange(state.blocks, ws, we);
+    $("#overBanner").innerHTML = (week.overDays
+      ? '<div class="over-banner">⚠️ ' + week.overDays + ' overcommitted day(s) this week.</div>' : "") +
+      (weekGuardrails.violatingDays
+        ? '<div class="guard-banner">⚠️ Guardrail warning — ' + weekGuardrails.violatingDays + ' day' + (weekGuardrails.violatingDays === 1 ? "" : "s") + ' this week break' + (weekGuardrails.violatingDays === 1 ? "s" : "") + ' your health/recovery limits (flag only):' +
+          weekGuardrails.days.map(d => '<span class="g-row">• ' + fmtDayShort(d.date) + ': ' + d.violations.map(v => esc(guardrailViolationText(v))).join("; ") + '</span>').join("") + '</div>' : "");
     let html = '<div class="week-grid">';
     for (let d = ws; d <= we; d = addDays(d, 1)){
       const s = statsForDay(state.blocks, d);
-      html += '<div class="week-col' + (s.overcommitted ? " over" : "") + '"><h3>' + fmtDayShort(d) +
-        '<span class="free">' + (s.overcommitted ? "⚠️ Overcommitted" : fmtDuration(s.free) + " free") + '</span></h3>' +
+      const g = guardrailViolationsForDay(state.blocks, d);
+      html += '<div class="week-col' + (s.overcommitted ? " over" : "") + (g.length ? " guard" : "") + '"><h3>' + fmtDayShort(d) + (g.length ? " ⚠️" : "") +
+        '<span class="free">' + (s.overcommitted ? "⚠️ Overcommitted" : fmtDuration(s.free) + " free") + (g.length ? ' · ⚠️ Guardrails' : '') + '</span></h3>' +
         timelineHtml(d) + '</div>';
     }
     cal.innerHTML = html + '</div>';
@@ -1165,7 +1544,7 @@ function renderCalendar(){
     }));
   }
 }
-function renderAll(){ renderMetrics(); renderBoard(); renderCalendar(); }
+function renderAll(){ renderMetrics(); renderBoard(); renderCalendar(); renderBackupIndicator(); updateUndoRedoButtons(); }
 
 /* ---------- placing, moving, resizing ---------- */
 function minutesFromEvent(timeline, ev){
@@ -1177,6 +1556,7 @@ function minutesFromEvent(timeline, ev){
 function placeTask(taskId, date, startMinutes){
   const task = taskById(taskId); if (!task) return;
   if (normalizeStatus(task.status) !== "active") return; // parked tasks must be promoted first (issue #8)
+  pushHistory(); // issue #10: snapshot before placing
   const starts = occurrenceStarts(clampToHorizon(date), startMinutes, task.recurrence);
   let created = 0;
   const firm = firmnessForTask(task);
@@ -1217,6 +1597,10 @@ function wireTimeline(timeline){
     ev.preventDefault();
     const startY = ev.clientY;
     const origStart = block.startMinutes, origDur = block.durationMinutes;
+    // Issue #10: the block is mutated live during the drag, so snapshot the
+    // state NOW (before any move) and only push it onto the undo stack in
+    // onUp, if the block actually moved/resized.
+    const beforeDrag = JSON.stringify(state);
     const mode = resizeEl ? "resize" : "move";
     blockEl.classList.add("dragging");
     let moved = false;
@@ -1236,6 +1620,7 @@ function wireTimeline(timeline){
       document.removeEventListener("pointerup", onUp);
       blockEl.classList.remove("dragging");
       if (!moved && mode === "move"){ openBlockModal(block); return; }
+      if (moved) pushHistory(beforeDrag); // issue #10: only if it actually moved/resized
       saveState(); renderAll();
     };
     document.addEventListener("pointermove", onMove);
@@ -1376,6 +1761,7 @@ function openTaskModal(task, preset){
         return;
       }
     }
+    pushHistory(); // issue #10: snapshot before creating / editing the task
     const f = new FormData(ev.target);
     const bufs = bufferMinutesFromPreset(String(f.get("bufferPreset") || "none"));
     const vals = {
@@ -1418,6 +1804,7 @@ function openTaskModal(task, preset){
 function deleteTask(id){
   const t = taskById(id); if (!t) return;
   if (!confirm("Delete “" + t.title + "” and all its " + taskBlockCount(id) + " block(s)?")) return;
+  pushHistory(); // issue #10
   state.tasks = state.tasks.filter(x => x.id !== id);
   state.blocks = state.blocks.filter(b => b.taskId !== id);
   if (selectedTaskId === id) selectedTaskId = null;
@@ -1447,9 +1834,10 @@ function openBlockModal(block, date, startMinutes){
     $("#cancelBtn").onclick = closeModal;
     $("#delBlockBtn").onclick = () => { deleteBlock(b.id); closeModal(); };
     const delAll = $("#delAllBtn");
-    if (delAll) delAll.onclick = () => { if (confirm("Delete every occurrence of this task? The task returns to the board.")){ state.blocks = state.blocks.filter(x => x.taskId !== b.taskId); saveState(); closeModal(); renderAll(); } };
+    if (delAll) delAll.onclick = () => { if (confirm("Delete every occurrence of this task? The task returns to the board.")){ pushHistory(); state.blocks = state.blocks.filter(x => x.taskId !== b.taskId); saveState(); closeModal(); renderAll(); } };
     $("#blockForm").addEventListener("submit", ev => {
       ev.preventDefault();
+      pushHistory(); // issue #10: snapshot before editing the block
       const f = new FormData(ev.target);
       const hm = String(f.get("start")).split(":").map(Number);
       b.title = String(f.get("title")).trim() || b.title;
@@ -1487,6 +1875,7 @@ function openBlockModal(block, date, startMinutes){
     });
     $("#blockForm").addEventListener("submit", ev => {
       ev.preventDefault();
+      pushHistory(); // issue #10: snapshot before adding the block
       const f = new FormData(ev.target);
       const bufs = bufferMinutesFromPreset(String(f.get("bufferPreset") || "none"));
       state.blocks.push({id:uid(), taskId:null, title:String(f.get("title")).trim() || "Block", date,
@@ -1500,6 +1889,7 @@ function openBlockModal(block, date, startMinutes){
 function deleteBlock(id){
   const b = blockById(id); if (!b) return;
   if (!confirm("Delete the block “" + b.title + "” on " + b.date + "?" + (b.taskId && scheduledMinutes(b.taskId) - b.durationMinutes < adjustedEstimateMinutes(taskById(b.taskId)) ? " Its task will return to (or stay on) the board." : ""))) return;
+  pushHistory(); // issue #10
   state.blocks = state.blocks.filter(x => x.id !== id);
   saveState(); renderAll();
 }
@@ -1580,7 +1970,9 @@ function openTemplateModal(){
     const from = clampToHorizon($("#tplFrom").value || anchor);
     const to = clampToHorizon($("#tplTo").value || from);
     if (to < from){ $("#tplMsg").textContent = "“To” must be on or after “From”."; return; }
+    pushHistory(); // issue #10
     const r = applyTemplateToRange(from, to);
+    if (r.added === 0){ undoStack.pop(); updateUndoRedoButtons(); } // nothing changed: drop the snapshot
     saveState(); renderAll();
     $("#tplMsg").textContent = "Applied: " + r.added + " block(s) added for " + from + " to " + to + (r.skipped ? " (" + r.skipped + " already there, skipped)." : ".");
   };
@@ -1589,7 +1981,9 @@ function openTemplateModal(){
     // (the anchor date when From is empty). One click, no duplicates.
     const from = clampToHorizon($("#tplFrom").value || anchor);
     const ws = weekStart(from), we = addDays(ws, 6);
+    pushHistory(); // issue #10
     const r = applyTemplateToRange(ws, we);
+    if (r.added === 0){ undoStack.pop(); updateUndoRedoButtons(); } // nothing changed: drop the snapshot
     saveState(); renderAll();
     $("#tplMsg").textContent = "Baseline Week applied: " + r.added + " block(s) added for the week " + ws + " (Mon) to " + we + " (Sun)" + (r.skipped ? " (" + r.skipped + " already there, skipped)." : ".");
   };
@@ -1632,22 +2026,89 @@ function openCategoriesModal(){
   };
 }
 
+/* ---------- guardrails settings modal (issue #7) ---------- */
+/* Three number inputs saved into state.settings (validated by
+   ensureSettings on next load; clamped here too so a bad value cannot be
+   saved). Saving re-renders everything — banners, week headers and the
+   metric-card Guardrails rows all read the live settings. Nothing here
+   blocks scheduling; the guardrails only flag. */
+function openGuardrailsModal(){
+  const s = getSettings();
+  openModal('<h2>⚠️ Guardrails — health &amp; recovery limits</h2>' +
+    '<p class="hint">These flag a day or week that breaks your limits — they never block scheduling. Sleep and work are clock minutes of blocks in the Sleep / Work categories (a block with no category matches on its title), split at midnight; recovery is discretionary free time for the day.</p>' +
+    '<form id="guardForm">' +
+    '<div class="row3">' +
+    '<div><label>Minimum sleep (hours/day)</label><input name="minSleepHours" type="number" min="0" max="24" step="0.5" value="' + s.minSleepHours + '" style="width:100%"></div>' +
+    '<div><label>Maximum active work (hours/day)</label><input name="maxWorkHours" type="number" min="0" max="24" step="0.5" value="' + s.maxWorkHours + '" style="width:100%"></div>' +
+    '<div><label>Required recovery (min/day)</label><input name="minRecoveryMinutes" type="number" min="0" max="1440" step="5" value="' + s.minRecoveryMinutes + '" style="width:100%"></div>' +
+    '</div>' +
+    '<p class="hint">Defaults: 7h sleep, 9h work, 60 min recovery. A day violates when sleep is under the minimum, work is over the maximum, or discretionary free time is under the recovery minimum — even when total assigned time is under 24h.</p>' +
+    '<div class="foot"><button type="button" id="cancelBtn">Cancel</button>' +
+    '<button type="button" id="guardResetBtn">Reset to defaults</button>' +
+    '<button type="submit" class="primary">Save guardrails</button></div></form>');
+  $("#cancelBtn").onclick = closeModal;
+  $("#guardResetBtn").onclick = () => {
+    state.settings.minSleepHours = DEFAULT_SETTINGS.minSleepHours;
+    state.settings.maxWorkHours = DEFAULT_SETTINGS.maxWorkHours;
+    state.settings.minRecoveryMinutes = DEFAULT_SETTINGS.minRecoveryMinutes;
+    saveState(); closeModal(); renderAll();
+  };
+  $("#guardForm").addEventListener("submit", ev => {
+    ev.preventDefault();
+    const f = new FormData(ev.target);
+    const sleep = parseFloat(f.get("minSleepHours"));
+    const work = parseFloat(f.get("maxWorkHours"));
+    const rec = parseFloat(f.get("minRecoveryMinutes"));
+    state.settings.minSleepHours = Number.isFinite(sleep) ? Math.max(0, Math.min(24, sleep)) : DEFAULT_SETTINGS.minSleepHours;
+    state.settings.maxWorkHours = Number.isFinite(work) ? Math.max(0, Math.min(24, work)) : DEFAULT_SETTINGS.maxWorkHours;
+    state.settings.minRecoveryMinutes = Number.isFinite(rec) ? Math.max(0, Math.min(DAY_MINUTES, rec)) : DEFAULT_SETTINGS.minRecoveryMinutes;
+    saveState(); closeModal(); renderAll();
+  });
+}
+
 /* ---------- toolbar / data actions ---------- */
 $("#prevBtn").addEventListener("click", () => { anchor = addDays(anchor, view === "day" ? -1 : view === "week" ? -7 : -31); anchor = clampToHorizon(anchor); renderAll(); });
 $("#nextBtn").addEventListener("click", () => { anchor = addDays(anchor, view === "day" ? 1 : view === "week" ? 7 : 31); anchor = clampToHorizon(anchor); renderAll(); });
 $("#todayBtn").addEventListener("click", () => { anchor = clampToHorizon(toKey(new Date())); renderAll(); });
 $("#dateInput").addEventListener("change", ev => { if (ev.target.value) { anchor = clampToHorizon(ev.target.value); renderAll(); } });
 $$(".view-btn").forEach(b => b.addEventListener("click", () => { view = b.dataset.view; renderAll(); }));
+/* ---------- issue #11: mobile tab switcher ---------- */
+/* Mobile only: the tab buttons are display:none above 700px, and the
+   body[data-mobile-tab] attribute only affects layout inside the 700px
+   media query, so this is a no-op on desktop. Default tab is "timeline"
+   (the calendar is what people check most); the full metric cards stay
+   available under "capacity", and the board under "backlog". */
+const MOBILE_TABS = ["capacity", "timeline", "backlog"];
+function setMobileTab(tab){
+  if (!MOBILE_TABS.includes(tab)) tab = "timeline";
+  document.body.setAttribute("data-mobile-tab", tab);
+  $$(".mobile-tab").forEach(b => {
+    const on = b.dataset.mobileTab === tab;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  return tab;
+}
+$$(".mobile-tab").forEach(b => b.addEventListener("click", () => setMobileTab(b.dataset.mobileTab)));
+setMobileTab("timeline");
 $("#reviewBtn").addEventListener("click", openReviewModal);
 $("#newTaskBtn").addEventListener("click", () => openTaskModal(null));
 $("#templateBtn").addEventListener("click", openTemplateModal);
 $("#catsBtn").addEventListener("click", openCategoriesModal);
-$("#exportBtn").addEventListener("click", () => {
+$("#guardrailsBtn").addEventListener("click", openGuardrailsModal);
+/* Issue #10: export is a named function so the "Back up now" reminder can
+   trigger the same download. It records the export time (separate
+   localStorage key — never part of the exported state) and refreshes the
+   indicator, which hides the reminder until the backup goes stale again. */
+function exportState(){
   const blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = "time-blocking-export.json"; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-});
+  setLastExportAt(new Date());
+  renderBackupIndicator();
+}
+$("#exportBtn").addEventListener("click", exportState);
 $("#importBtn").addEventListener("click", () => $("#importFile").click());
 $("#importFile").addEventListener("change", ev => {
   const file = ev.target.files[0]; if (!file) return;
@@ -1663,9 +2124,26 @@ $("#importFile").addEventListener("change", ev => {
 });
 $("#resetBtn").addEventListener("click", () => {
   if (!confirm("Reset to the starter data? Your current tasks, blocks, template and categories will be replaced.")) return;
+  pushHistory(); // issue #10: reset is undoable — the snapshot holds the old state
   state = seedState(); saveState(); selectedTaskId = null; renderAll();
 });
+/* Issue #10: Undo / Redo buttons and keyboard shortcuts. Ctrl+Z / Cmd+Z
+   undoes; Ctrl+Shift+Z / Cmd+Shift+Z and Ctrl+Y redo. The shortcuts are
+   ignored while the user is typing in an input, textarea, select or
+   contenteditable element, so normal text editing keeps its own undo. */
+$("#undoBtn").addEventListener("click", undo);
+$("#redoBtn").addEventListener("click", redo);
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") closeModal(); });
+document.addEventListener("keydown", ev => {
+  if (ev.key !== "z" && ev.key !== "Z" && ev.key !== "y" && ev.key !== "Y") return;
+  if (!ev.ctrlKey && !ev.metaKey) return;
+  if (ev.altKey) return;
+  const ae = document.activeElement;
+  if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT" || ae.isContentEditable)) return;
+  const key = ev.key.toLowerCase();
+  if (key === "z" && !ev.shiftKey){ ev.preventDefault(); undo(); }
+  else if ((key === "z" && ev.shiftKey) || key === "y"){ ev.preventDefault(); redo(); }
+});
 /* Issue #6 — Dim Past Hours toggle: persisted in its own localStorage key
    (see DIM_PAST_KEY), default off; re-renders the calendar on change. */
 $("#dimPastToggle").checked = dimPast;
@@ -1673,6 +2151,20 @@ $("#dimPastToggle").addEventListener("change", ev => {
   dimPast = ev.target.checked;
   saveDimPast(dimPast);
   renderAll();
+});
+/* Issue #9 — breakdown toggles, one delegated listener on #metrics.
+   It survives renderMetrics() re-rendering the cards' innerHTML (the
+   section element itself is never replaced). Each button carries its own
+   card id in data-breakdown-toggle, so toggling one card only flips that
+   card's entry in expandedMetricCards. */
+$("#metrics").addEventListener("click", ev => {
+  const btn = ev.target && ev.target.closest ? ev.target.closest("[data-breakdown-toggle]") : null;
+  if (!btn) return;
+  const id = btn.dataset.breakdownToggle;
+  if (!id) return;
+  if (expandedMetricCards.has(id)) expandedMetricCards.delete(id);
+  else expandedMetricCards.add(id);
+  renderMetrics();
 });
 /* Issue #6 — move the Current Time line once a minute. Guarded so it never
    re-renders mid-drag (which would drop the block) or while a modal is
