@@ -16,7 +16,12 @@
   .notice b{color:#92400e}
   /* ---- metric cards ---- */
   .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:14px}
-  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;position:relative;overflow:hidden}
+  .card>*{position:relative;z-index:1}
+  .card .fill{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--accent-soft);z-index:0}
+  .card.bad .fill{background:#fee2e2}
+  .card.warn .fill{background:#fef3c7}
+  .card .fill-pct{position:absolute;top:10px;right:12px;font-size:11px;font-weight:700;color:var(--dim);font-variant-numeric:tabular-nums;z-index:1}
   .card h2{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:0 0 4px}
   .card .big{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
   .card .sub{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
@@ -155,7 +160,7 @@
         <input type="file" id="importFile" accept="application/json" hidden>
         <button type="button" id="resetBtn" class="danger">Reset to starter data</button>
       </div>
-      <p class="hint" style="margin-top:10px">Recurring tasks create <b>all</b> their occurrences up front, through 31 Dec 2027, when they are first scheduled.</p>
+      <p class="hint" style="margin-top:10px">Recurring tasks create <b>all</b> their occurrences up front, through 31 Dec 2027, when they are first scheduled. Hourly is the exception: every hour on the first day only.</p>
     </aside>
 
     <section class="panel" aria-label="Calendar">
@@ -220,7 +225,7 @@ function fmtDayShort(key){ return parseKey(key).toLocaleDateString(undefined, {w
 function fmtMonthTitle(key){ return parseKey(key).toLocaleDateString(undefined, {month:"long", year:"numeric"}); }
 function snap5(min){ return Math.max(0, Math.round(min/5)*5); }
 const PRIORITY_LABELS = {urgent:"Urgent", important:"Important", normal:"Normal", avoid:"Avoid"};
-const RECURRENCE_LABELS = {once:"One-off", daily:"Daily", weekly:"Weekly", fortnightly:"Fortnightly", monthly:"Monthly"};
+const RECURRENCE_LABELS = {once:"One-off", hourly:"Hourly", daily:"Daily", weekly:"Weekly", fortnightly:"Fortnightly", monthly:"Monthly"};
 
 /* ---------- day / range stats (union of intervals; assigned = raw sum) ---------- */
 function dayIntervals(blocks, date){
@@ -277,6 +282,19 @@ function occurrenceDates(anchor, recurrence){
   }
   return out;
 }
+/* Every (date, start) a task creates when placed. Hourly is the exception
+   to "all occurrences through 31 Dec 2027": it repeats every hour on the
+   anchor day only, from startMinutes to midnight. Hourly through 2027
+   would create ~17,000 blocks, so it is deliberately day-scoped. */
+function occurrenceStarts(anchor, startMinutes, recurrence){
+  if (recurrence === "hourly"){
+    const out = [];
+    for (let s = startMinutes; s < DAY_MINUTES; s += 60) out.push({date:anchor, startMinutes:s});
+    return out;
+  }
+  return occurrenceDates(anchor, recurrence).map(d => ({date:d, startMinutes}));
+}
+function clampPct(n){ return Math.max(0, Math.min(100, Math.round(n))); }
 
 /* ---------- seed data (matches Muse v1) ---------- */
 function seedState(){
@@ -349,8 +367,15 @@ function fmtTimeRange(b){
 }
 
 /* ---------- metrics ---------- */
-function metricCard(label, big, rows, tone){
-  return '<div class="card' + (tone === "bad" ? " bad" : tone === "warn" ? " warn" : "") + '"><h2>' + esc(label) + '</h2>' +
+/* fillPct (0-100) fills the card from the bottom to that height, so the
+   card itself is a gauge. Free cards: fill = % free (the % not consumed).
+   Backlog: fill = backlog time as % of (backlog time + free this week),
+   i.e. how much of the week's remaining capacity the backlog would take. */
+function metricCard(label, big, rows, tone, fillPct){
+  const pct = fillPct == null ? null : clampPct(fillPct);
+  return '<div class="card' + (tone === "bad" ? " bad" : tone === "warn" ? " warn" : "") + '">' +
+    (pct == null ? "" : '<div class="fill" style="height:' + pct + '%"></div><span class="fill-pct">' + pct + '%</span>') +
+    '<h2>' + esc(label) + '</h2>' +
     '<div class="big">' + big + '</div>' +
     rows.map(r => '<div class="row"><span>' + esc(r[0]) + '</span><b>' + r[1] + '</b></div>').join("") + '</div>';
 }
@@ -368,23 +393,23 @@ function renderMetrics(){
       [["Clock time used", fmtDuration(day.clockUsed) + " of 24h"], ["Assigned (raw sum)", fmtDuration(day.assigned)],
        ["Parallel time", fmtDuration(day.parallel)], ["Blocks", String(day.blockCount)],
        ["Sleep + fixed", "see blocks below"]],
-      day.overcommitted ? "bad" : day.free < 60 ? "warn" : "") +
+      day.overcommitted ? "bad" : day.free < 60 ? "warn" : "", day.free / DAY_MINUTES * 100) +
     metricCard("Free this week · " + fmtDayShort(ws) + " – " + fmtDayShort(we), fmtDuration(week.free),
       [["Clock time used", fmtDuration(week.clockUsed) + " of " + fmtDuration(week.days*DAY_MINUTES)],
        ["Assigned (raw sum)", fmtDuration(week.assigned)], ["Parallel time", fmtDuration(week.parallel)],
        ["Blocks", String(week.blockCount)], ["Overcommitted days", String(week.overDays) + (week.overDays ? " ⚠️" : "")]],
-      week.overDays ? "bad" : "") +
+      week.overDays ? "bad" : "", week.free / (week.days * DAY_MINUTES) * 100) +
     metricCard(monthLabel, fmtDuration(month.free),
       [["Clock time used", fmtDuration(month.clockUsed) + " of " + fmtDuration(month.days*DAY_MINUTES)],
        ["Assigned (raw sum)", fmtDuration(month.assigned)], ["Parallel time", fmtDuration(month.parallel)],
        ["Blocks", String(month.blockCount)], ["Overcommitted days", String(month.overDays) + (month.overDays ? " ⚠️" : "")],
        ["Days covered", month.days + " (" + ms + " to " + me + ")"]],
-      month.overDays ? "bad" : "") +
+      month.overDays ? "bad" : "", month.free / (month.days * DAY_MINUTES) * 100) +
     metricCard("Unscheduled backlog", String(backlog.length) + (backlog.length === 1 ? " task" : " tasks"),
       [["Backlog time", fmtDuration(backlogMin)], ["Urgent on board", String(backlog.filter(t => t.priority === "urgent").length)],
        ["Important on board", String(backlog.filter(t => t.priority === "important").length)],
        ["Avoid on board", String(backlog.filter(t => t.priority === "avoid").length)]],
-      "");
+      "", backlogMin === 0 ? 0 : backlogMin / (backlogMin + week.free) * 100);
 }
 
 /* ---------- board ---------- */
@@ -525,10 +550,10 @@ function minutesFromEvent(timeline, ev){
 }
 function placeTask(taskId, date, startMinutes){
   const task = taskById(taskId); if (!task) return;
-  const dates = occurrenceDates(clampToHorizon(date), task.recurrence);
+  const starts = occurrenceStarts(clampToHorizon(date), startMinutes, task.recurrence);
   let created = 0;
-  for (const d of dates){
-    state.blocks.push({id:uid(), taskId:task.id, title:task.title, date:d, startMinutes,
+  for (const occ of starts){
+    state.blocks.push({id:uid(), taskId:task.id, title:task.title, date:occ.date, startMinutes:occ.startMinutes,
       durationMinutes:task.durationMinutes, categoryId:task.categoryId, priority:task.priority, notes:task.notes, origin:"task"});
     created++;
   }
@@ -536,7 +561,8 @@ function placeTask(taskId, date, startMinutes){
   saveState();
   renderAll();
   alert(task.title + " placed at " + fmtClock(startMinutes) + " on " + date +
-    (created > 1 ? " — " + created + " occurrences created through 31 Dec 2027 (" + RECURRENCE_LABELS[task.recurrence] + ")." : "."));
+    (task.recurrence === "hourly" && created > 1 ? " — " + created + " hourly occurrences created today, every hour to midnight." :
+     created > 1 ? " — " + created + " occurrences created through 31 Dec 2027 (" + RECURRENCE_LABELS[task.recurrence] + ")." : "."));
 }
 function wireTimeline(timeline){
   const date = timeline.dataset.date;
@@ -601,7 +627,7 @@ function openTaskModal(task, preset){
   const t = task || {title:"", durationMinutes:60, categoryId:state.categories[0] ? state.categories[0].id : null, priority:"normal", notes:"", recurrence:"once"};
   const p = preset || {};
   openModal('<h2>' + (isNew ? "New task" : "Edit task") + '</h2>' +
-    '<p class="hint">A task with no blocks lives on the board. Scheduling it here creates its blocks — every occurrence up front through 31 Dec 2027 for a recurring task.</p>' +
+    '<p class="hint">A task with no blocks lives on the board. Scheduling it here creates its blocks — every occurrence up front through 31 Dec 2027 for a recurring task. Hourly is the exception: every hour on the first day only, from the start time to midnight.</p>' +
     '<form id="taskForm">' +
     '<label>Title</label><input name="title" required maxlength="120" value="' + esc(t.title) + '" style="width:100%">' +
     '<div class="row2"><div><label>Duration (minutes)</label><input name="duration" type="number" min="5" max="2880" step="5" required value="' + t.durationMinutes + '"></div>' +
@@ -637,8 +663,7 @@ function openTaskModal(task, preset){
       state.tasks.push(nt);
       if (date && startStr){
         const hm = startStr.split(":").map(Number);
-        const dates = occurrenceDates(date, nt.recurrence);
-        for (const d of dates) state.blocks.push({id:uid(), taskId:nt.id, title:nt.title, date:d, startMinutes:hm[0]*60+hm[1], durationMinutes:nt.durationMinutes, categoryId:nt.categoryId, priority:nt.priority, notes:nt.notes, origin:"task"});
+        for (const occ of occurrenceStarts(date, hm[0]*60+hm[1], nt.recurrence)) state.blocks.push({id:uid(), taskId:nt.id, title:nt.title, date:occ.date, startMinutes:occ.startMinutes, durationMinutes:nt.durationMinutes, categoryId:nt.categoryId, priority:nt.priority, notes:nt.notes, origin:"task"});
       }
     } else {
       Object.assign(task, vals);
@@ -646,7 +671,7 @@ function openTaskModal(task, preset){
       for (const b of state.blocks) if (b.taskId === task.id){ b.title = task.title; b.categoryId = task.categoryId; b.priority = task.priority; b.notes = task.notes; }
       if (date && startStr && taskBlockCount(task.id) === 0){
         const hm = startStr.split(":").map(Number);
-        for (const d of occurrenceDates(date, task.recurrence)) state.blocks.push({id:uid(), taskId:task.id, title:task.title, date:d, startMinutes:hm[0]*60+hm[1], durationMinutes:task.durationMinutes, categoryId:task.categoryId, priority:task.priority, notes:task.notes, origin:"task"});
+        for (const occ of occurrenceStarts(date, hm[0]*60+hm[1], task.recurrence)) state.blocks.push({id:uid(), taskId:task.id, title:task.title, date:occ.date, startMinutes:occ.startMinutes, durationMinutes:task.durationMinutes, categoryId:task.categoryId, priority:task.priority, notes:task.notes, origin:"task"});
       }
     }
     saveState(); closeModal(); renderAll();
